@@ -3,7 +3,7 @@ import json
 import re
 import uuid
 from collections.abc import Callable
-from typing import List, Optional, Union
+from typing import Any, List, Optional, Union
 
 from pydantic import Field, PositiveInt
 
@@ -190,12 +190,61 @@ class CustomizeAction(Action):
         return parsed_tool_calls
 
     @staticmethod
-    def _extract_answer(llm_output: str) -> Union[str, None]:
+    def _extract_answer(
+        llm_output: Union[str, Any],
+        finish_reason: Optional[str] = None,
+    ) -> Union[str, None]:
+        if not llm_output:
+            return None
+
+        content = getattr(llm_output, "content", llm_output) if not isinstance(llm_output, str) else llm_output
+        if not isinstance(content, str) or not content.strip():
+            return None
+
+        # Check metadata for finish_reason if not explicitly passed
+        if finish_reason is None:
+            finish_reason = getattr(llm_output, "finish_reason", None)
+            if finish_reason is None and hasattr(llm_output, "metadata") and isinstance(llm_output.metadata, dict):
+                finish_reason = llm_output.metadata.get("finish_reason")
+
+        # 1. Preserve explicit <no_answer> error handling
+        if "<no_answer>" in content:
+            return None
+
+        # 2. Standard matching: properly closed <answer>...</answer>
         pattern = r"<answer>\s*(.*?)\s*</answer>"
-        matches = re.findall(pattern, llm_output, re.DOTALL)
+        matches = re.findall(pattern, content, re.DOTALL)
         if matches:
             final_answer = matches[0].strip()
-            return final_answer
+            if final_answer:
+                return final_answer
+            return None
+
+        # 3. Resilient fallback: <answer> tag opened with substantive content,
+        # but closing </answer> omitted at end of generation.
+        if "<answer>" in content:
+            # Reject if generation ended due to token limit / truncation
+            if finish_reason in ("length", "max_tokens", "truncated", "content_filter"):
+                return None
+
+            # Must not contain pending tool calls or control tags
+            control_tags = (
+                "<tool_call>",
+                "</tool_call>",
+                "<tool_result>",
+                "</tool_result>",
+                "<system_prompt>",
+                "</system_prompt>",
+                "<user_prompt>",
+                "</user_prompt>",
+            )
+            if any(tag in content for tag in control_tags):
+                return None
+
+            unclosed_answer = content.split("<answer>", 1)[1].strip()
+            if unclosed_answer:
+                return unclosed_answer
+
         return None
 
     def _extract_no_answer(self, llm_output: str) -> Union[str, None]:
@@ -382,7 +431,12 @@ class CustomizeAction(Action):
 
             if not tool_call_args:
                 context_manager.add_llm_response(llm_response.content)
-                final_answer = CustomizeAction._extract_answer(llm_response.content)
+                finish_reason = getattr(llm_response, "finish_reason", None)
+                if finish_reason is None and hasattr(llm_response, "metadata") and isinstance(llm_response.metadata, dict):
+                    finish_reason = llm_response.metadata.get("finish_reason")
+                final_answer = CustomizeAction._extract_answer(
+                    llm_response.content, finish_reason=finish_reason
+                )
                 if final_answer is not None:
                     if self.tools and tool_calls == 0 and no_tool_call_answer == 0:
                         # if tools are provided but no tool call has been made,
