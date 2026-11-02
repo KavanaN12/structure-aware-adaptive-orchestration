@@ -33,7 +33,19 @@
 
 </div>
 
+---
 
+## 🔬 About This Repository
+
+This repository is an independent research extension of [EvoAgentX](https://github.com/EvoAgentX/EvoAgentX), an open-source framework for building, evaluating, and evolving AI agents and agentic workflows.
+
+The original EvoAgentX codebase serves as the foundation of this work. This repository introduces independent research extensions focused on **structure-aware complexity analysis, adaptive multi-agent orchestration, automated code modification, and structural verification**.
+
+All original code and contributions remain attributed to their respective authors and contributors. Please refer to the [original EvoAgentX repository](https://github.com/EvoAgentX/EvoAgentX) and its MIT License.
+
+**Acknowledgements:** Sincere thanks to the EvoAgentX developers and contributors for making their work open source. Feedback and review from the original development team and the wider research community are welcome. I would be pleased if any of these improvements could be useful to the upstream project.
+
+---
 
 ## What is EvoAgentX
 EvoAgentX is an open-source framework for building, evaluating, and evolving LLM-based agents or agentic workflows in an automated, modular, and goal-driven manner. At its core, EvoAgentX enables developers and researchers to move beyond static prompt chaining or manual workflow orchestration. It introduces a self-evolving agent ecosystem, where AI agents can be constructed, assessed, and optimized through iterative feedback loops—much like how software is continuously tested and improved.
