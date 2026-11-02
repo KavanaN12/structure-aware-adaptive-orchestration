@@ -283,6 +283,40 @@ You can also:
 > 📂 For a complete working example, check out the [`workflow_demo.py`](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/workflow_demo.py)
 
 
+## 🧩 Structure-Aware Adaptive Multi-Agent Orchestration
+
+EvoAgentX supports **deterministic structure-aware adaptive orchestration** for software engineering and code modification tasks. Rather than executing a fixed, heavy workflow for every task regardless of difficulty, the framework dynamically analyzes Python ASTs, cyclomatic complexity, volume, and repository dependency graphs (blast-radius and fan-in) to calculate an explainable complexity score and route execution to an optimal workflow topology:
+
+- **LOW Complexity ($C < 0.35$)**: Single-turn targeted modification (`CodeModifierAgent`).
+- **MEDIUM Complexity ($0.35 \le C < 0.65$)**: Modification followed by structured architectural explanation (`CodeExplainerAgent`).
+- **HIGH Complexity ($C \ge 0.65$)**: Repository impact analysis (`ImpactAnalysisAgent`) $\rightarrow$ modification $\rightarrow$ deterministic AST syntax & signature verification (`StructureVerificationAgent`) $\rightarrow$ architectural explanation.
+
+Fully operational with local LLMs (`ollama/qwen2.5-coder:1.5b`) with zero paid APIs, outbound network isolation, and resilient output parsing:
+
+```python
+from evoagentx.adaptive import AdaptiveCodeOrchestrator, get_default_local_llm_config
+
+# Initialize with local Ollama model
+orchestrator = AdaptiveCodeOrchestrator(
+    llm_config=get_default_local_llm_config(model="ollama/qwen2.5-coder:1.5b")
+)
+
+# Automatically analyze complexity, select workflow, and execute
+result = orchestrator.execute(
+    code=source_code,
+    instruction="Refactor function to scale values using multiplication.",
+    symbol_name="scale_data",
+)
+
+print(f"Tier: {result.complexity_tier.value} | Status: {result.execution_status}")
+print(f"Modified Code:\n{result.modified_code}")
+```
+
+> 📖 **Detailed Architecture & Research Guide**: See [`docs/modules/structure_aware_orchestration.md`](docs/modules/structure_aware_orchestration.md).  
+> 🧪 **Self-Contained End-to-End Demo**: Run `python examples/structure_aware_orchestration_demo.py`.
+
+
+
 ## 🧰 EvoAgentX Built-in Tools Summary
 EvoAgentX ships with a comprehensive suite of **built-in tools**, enabling agents to interact with code environments, search engines, databases, filesystems, images, and browsers. These modular toolkits form the backbone of multi-agent workflows and are easy to extend, customize, and test.
 
