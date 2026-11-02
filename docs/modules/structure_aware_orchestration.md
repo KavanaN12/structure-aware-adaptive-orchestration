@@ -90,7 +90,7 @@ $$S_{\text{structural}} = 0.40 \cdot c_{\text{blast}} + 0.25 \cdot c_{\text{fan\
 ### B. Unified Composite Score ($C$)
 
 When repository graph context is available:
-$$C = 0.40 \cdot S_{\text{local}} + 0.60 \cdot S_{\text{structural}}$$
+$$C = 0.35 \cdot S_{\text{local}} + 0.65 \cdot S_{\text{structural}}$$
 
 When only isolated code is provided (Local AST Fallback):
 $$C = S_{\text{local}}$$
@@ -121,9 +121,10 @@ The implementation resides in two clean packages under `evoagentx/`:
 ### A. Structure Engine (`evoagentx/structure/`)
 
 - **`ASTAnalyzer`** (`ast_analyzer.py`):
-  - Safe, visitor-based Python AST parsing.
+  - Robust, error-tolerant Concrete/Abstract Syntax Tree parsing powered by **Tree-sitter** (`tree_sitter` + `tree_sitter_python`).
+  - Detects syntax errors and missing tokens (`ERROR` and `MISSING` nodes) with 1-based start and end line/column coordinates.
   - Extracts function signatures, return type annotations, docstrings, classes, methods, and explicit imports.
-  - Computes cyclomatic complexity via decision-point counting (`If`, `For`, `While`, `ExceptHandler`, `With`, `BoolOp`).
+  - Computes cyclomatic complexity via decision-point counting (`if_statement`, `for_statement`, `while_statement`, `except_clause`, `with_statement`, boolean operators).
   - Computes structural AST diffs (`compute_ast_diff`) comparing pre- and post-modification ASTs, identifying added, removed, and modified functions, classes, and signatures.
 - **`RepoGraph`** (`repo_graph.py`):
   - Constructs a `networkx.DiGraph` representing multi-file dependencies.
