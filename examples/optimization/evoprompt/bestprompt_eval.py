@@ -139,11 +139,11 @@ async def main():
                 ])
                 
                 # Write average score at the top
-                f.write(f"平均分数,{test_accuracy:.4f}\n")
+                f.write(f"Average score,{test_accuracy:.4f}\n")
                 writer.writeheader()
                 writer.writerows(results_list)
                 
-            print(f"详细结果已保存到: {csv_path}")
+            print(f"Detailed results saved to: {csv_path}")
         else:
             test_accuracy = 0.0
             

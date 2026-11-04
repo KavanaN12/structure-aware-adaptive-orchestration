@@ -1,7 +1,11 @@
 from typing import Dict, Any, Optional
 import json
-import tkinter as tk
-from tkinter import ttk
+try:
+    import tkinter as tk
+    from tkinter import ttk
+except ImportError:
+    tk = None
+    ttk = None
 
 class WorkFlowJSONEditorGUI:
     """GUI JSON Editor GUI based on tkinter"""

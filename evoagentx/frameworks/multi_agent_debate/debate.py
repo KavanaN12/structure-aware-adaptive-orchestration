@@ -474,46 +474,46 @@ class MultiAgentDebateActionGraph(ActionGraph):
 
     def _get_transcript_for_agent(self, transcript: List[dict], round_index: int, agent_id: int, 
                                  transcript_mode: str, num_agents: int) -> str:
-        """根据访问模式获取agent可以访问的transcript。
+        """Get the transcript accessible to the agent based on the access mode.
         
         Args:
-            transcript: 完整的transcript
-            round_index: 当前轮次索引
-            agent_id: 当前agent的ID
-            transcript_mode: 访问模式
-                - "prev": 只能看到n-1轮次的发言（默认）
-                - "all": 可以看到之前所有轮次的发言
-            num_agents: agent总数
+            transcript: Full transcript.
+            round_index: Current round index.
+            agent_id: Current agent's ID.
+            transcript_mode: Access mode:
+                - "prev": Can only see utterances from n-1 rounds (default).
+                - "all": Can see utterances from all previous rounds.
+            num_agents: Total number of agents.
             
         Returns:
-            str: 格式化后的transcript文本
+            str: Formatted transcript text.
         """
         if transcript_mode == "prev":
-            # 只包含当前轮次之前的transcript（n-1轮次）
+            # Only include transcript prior to the current round (n-1 rounds)
             filtered_transcript = [t for t in transcript if t["round"] < round_index]
         elif transcript_mode == "all":
-            # 包含当前轮次之前的所有transcript + 当前轮次中当前agent之前的发言
+            # Include all transcripts before current round + earlier utterances from current round
             filtered_transcript = []
             for t in transcript:
                 if t["round"] < round_index:
-                    # 之前轮次的所有发言
+                    # All utterances from previous rounds
                     filtered_transcript.append(t)
                 elif t["round"] == round_index and t["agent_id"] < agent_id:
-                    # 当前轮次中，当前agent之前的发言
+                    # Utterances preceding the current agent in the current round
                     filtered_transcript.append(t)
         else:
-            # 默认使用prev
+            # Default to prev
             filtered_transcript = [t for t in transcript if t["round"] < round_index]
         
         return format_transcript(filtered_transcript)
 
     async def _run_debate_rounds_async(self, problem: str, state: dict, transcript_mode: str = "prev") -> List[dict]:
-        """运行辩论轮次（异步）。返回 transcript。
+        """Run debate rounds (asynchronous). Returns transcript.
         
         Args:
-            transcript_mode: 控制agent可以访问的transcript范围
-                - "prev": 只能看到n-1轮次的发言（默认）
-                - "all": 可以看到之前所有轮次的发言
+            transcript_mode: Controls the transcript range accessible to agents:
+                - "prev": Can only see utterances from n-1 rounds (default).
+                - "all": Can see utterances from all previous rounds.
         """
         transcript: List[dict] = []
         num_agents: int = state["num_agents"]
@@ -521,13 +521,13 @@ class MultiAgentDebateActionGraph(ActionGraph):
         roles: List[str] = state["roles"]
 
         for round_index in range(num_rounds):
-            # 每个回合内可并行生成
-            # 注意：在异步版本中，我们需要为每个agent单独计算transcript
-            # 若分组图模式：逐个调用 graph.execute()（并发复杂性留待后续）
+            # Parallel generation is possible within each round
+            # Note: In the async version, we compute transcripts per agent
+            # If group graph mode: invoke graph.execute() sequentially (concurrency left for later)
             if self.group_graphs_enabled and self.group_graphs:
                 for agent_id in range(num_agents):
                     graph = self.group_graphs[agent_id % len(self.group_graphs)]
-                    # 根据访问模式获取相应的transcript
+                    # Retrieve the appropriate transcript according to access mode
                     transcript_text = self._get_transcript_for_agent(
                         transcript, round_index, agent_id, transcript_mode, num_agents
                     )
@@ -555,7 +555,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
                             "thought": structured.get("thought", ""),
                         }
                     )
-                    # 打印
+                    # Print output
                     try:
                         print(
                             f"[Round {round_index + 1}] Agent#{agent_id} ({roles[agent_id]})\n"
@@ -564,7 +564,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
                         )
                     except Exception:
                         pass
-            # 若有外部注入的Agent，则并发调用Agent；否则走LLM批量生成
+            # If external Agents are injected, call Agents concurrently; otherwise batch generate via LLM
             elif state.get("agents") or self.debater_agents or self.debater_agent is not None:
                 import asyncio
                 tasks = []
@@ -577,7 +577,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
                         selected_agent = random.choice(self.debater_agents)
                     else:
                         selected_agent = None
-                    # 根据访问模式获取相应的transcript
+                    # Retrieve the appropriate transcript according to access mode
                     transcript_text = self._get_transcript_for_agent(
                         transcript, round_index, agent_id, transcript_mode, num_agents
                     )
@@ -604,7 +604,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
                             "thought": structured.get("thought", ""),
                         }
                     )
-                # 即时打印本轮所有 agent 的产出（异步并发完成后逐个打印，完整内容）
+                # Print outputs for all agents in this round (print sequentially after async completion)
                 try:
                     for agent_id, msg in zip(id_list, messages):
                         st = msg.content.get_structured_data()
@@ -620,7 +620,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
             else:
                 prompts: List[Tuple[int, str]] = []
                 for agent_id in range(num_agents):
-                    # 根据访问模式获取相应的transcript
+                    # Retrieve the appropriate transcript according to access mode
                     transcript_text = self._get_transcript_for_agent(
                         transcript, round_index, agent_id, transcript_mode, num_agents
                     )
@@ -657,12 +657,12 @@ class MultiAgentDebateActionGraph(ActionGraph):
     def _generate_consensus(
         self, problem: str, state: dict, transcript: List[dict], judge_mode: str, pruning_info: Optional[Dict[str, Any]] = None
     ) -> dict:
-        """根据 judge 模式生成最终共识（同步）。"""
+        """Generate final consensus based on judge mode (synchronous)."""
         if judge_mode == "self_consistency":
-            # 使用 QAScEnsemble 对各辩手最终答案做投票
+            # Vote on debaters' final answers using QAScEnsemble
             agent_final_answers = self._collect_agent_final_answers(state, transcript)
             if len(agent_final_answers) == 0:
-                # 无人给出显式答案，则合并最后一轮的论据
+                # If no explicit answers given, merge arguments from the final round
                 agent_final_answers = [t["argument"] for t in transcript if t.get("argument")]
             sc = self._sc_ensemble.execute(solutions=agent_final_answers)
             return {
@@ -670,7 +670,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
                 "winner": None,
             }
 
-        # 默认 LLM 裁判；若外部注入 judge_agent，则优先使用
+        # Default LLM judge; if external judge_agent is injected, prioritize it
         if self.judge_agent is not None:
             roles_text = "\n".join([f"#{i}: {r}" for i, r in enumerate(state["roles"])])
             inputs = {
@@ -678,7 +678,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
                 "transcript_text": format_transcript(transcript),
                 "roles_text": roles_text,
             }
-            # 将剪枝摘要附加给裁判（若存在 MR 建议，可以在裁判 prompt 中强调）
+            # Append pruning summary to judge (if MR suggestions exist, highlight them in judge prompt)
             if pruning_info and pruning_info.get("mr_suggested"):
                 suggested = pruning_info["mr_suggested"].get("corrected", "")
                 if suggested:
@@ -699,7 +699,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
         winner_id = int(jd.get("winning_agent_id", 0))
         final_answer = jd.get("final_answer", "")
         
-        # 获取获胜者的答案
+        # Get winner's answer
         winner_answer = self._get_winner_answer(transcript, winner_id, state["num_rounds"])
         
         return {
@@ -712,7 +712,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
     async def _generate_consensus_async(
         self, problem: str, state: dict, transcript: List[dict], judge_mode: str, pruning_info: Optional[Dict[str, Any]] = None
     ) -> dict:
-        """根据 judge 模式生成最终共识（异步）。"""
+        """Generate final consensus based on judge mode (asynchronous)."""
         if judge_mode == "self_consistency":
             agent_final_answers = self._collect_agent_final_answers(state, transcript)
             if len(agent_final_answers) == 0:
@@ -750,7 +750,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
         winner_id = int(jd.get("winning_agent_id", 0))
         final_answer = jd.get("final_answer", "")
         
-        # 获取获胜者的答案
+        # Get winner's answer
         winner_answer = self._get_winner_answer(transcript, winner_id, state["num_rounds"])
         
         return {
@@ -761,12 +761,12 @@ class MultiAgentDebateActionGraph(ActionGraph):
         }
 
     def _collect_agent_final_answers(self, state: dict, transcript: List[dict]) -> List[str]:
-        """收集每位辩手的最终答案（若有）。"""
+        """Collect final answers from each debater (if any)."""
         num_agents = state["num_agents"]
         num_rounds = state["num_rounds"]
         final_answers: List[str] = []
         for agent_id in range(num_agents):
-            # 查找该辩手在最后一轮的记录
+            # Find record for this debater in the last round
             records = [t for t in transcript if t["agent_id"] == agent_id and t["round"] == num_rounds - 1]
             if len(records) == 0:
                 continue
@@ -776,8 +776,8 @@ class MultiAgentDebateActionGraph(ActionGraph):
         return final_answers
 
     def _get_winner_answer(self, transcript: List[dict], winner_id: int, num_rounds: int) -> Optional[str]:
-        """获取获胜者在最后一轮的答案。"""
-        # 查找获胜者在最后一轮的记录
+        """Get the winner's answer in the final round."""
+        # Find winner's record in the last round
         records = [t for t in transcript if t["agent_id"] == winner_id and t["round"] == num_rounds - 1]
         if len(records) == 0:
             return None
@@ -786,21 +786,21 @@ class MultiAgentDebateActionGraph(ActionGraph):
         if answer and isinstance(answer, str) and len(answer.strip()) > 0:
             return answer.strip()
         
-        # 如果没有明确的答案，返回最后一轮的论据
+        # If no explicit answer, return the argument from the last round
         argument = records[-1].get("argument", "")
         return argument.strip() if argument else None
 
     def save_module(self, path: str, ignore: List[str] = [], **kwargs) -> str:
-        """保存模块配置（直接保存agents，不保存llm_config_pool）"""
-        # 确保目录存在
+        """Save module configuration (saves agents directly, does not save llm_config_pool)."""
+        # Ensure directory exists
         os.makedirs(os.path.dirname(path) if os.path.dirname(path) else ".", exist_ok=True)
         
-        # 保存debater agents
+        # Save debater agents
         agent_pool_path = path.replace('.json', '_agents.json')
         if self.debater_agents:
             agent_data = []
             for i, agent in enumerate(self.debater_agents):
-                # 为每个agent创建单独的保存路径
+                # Create separate save path for each agent
                 agent_path = agent_pool_path.replace('.json', f'_{i}.json')
                 agent.save_module(agent_path)
                 agent_data.append({
@@ -812,12 +812,12 @@ class MultiAgentDebateActionGraph(ActionGraph):
             with open(agent_pool_path, 'w', encoding='utf-8') as f:
                 json.dump(agent_data, f, ensure_ascii=False, indent=2)
         
-        # 保存judge agent
+        # Save judge agent
         judge_agent_path = path.replace('.json', '_judge.json')
         if self.judge_agent:
             self.judge_agent.save_module(judge_agent_path)
         
-        # 保存debate配置（只保存基本配置，不保存llm_config_pool）
+        # Save debate config (only saves basic configuration, not llm_config_pool)
         config = {
             "llm_config": self._serialize_llm_config(self.llm_config),
             "name": self.name,
@@ -829,18 +829,18 @@ class MultiAgentDebateActionGraph(ActionGraph):
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(config, f, ensure_ascii=False, indent=2)
         
-        print(f"模块配置已保存到: {path}")
+        print(f"Module configuration saved to: {path}")
         return path
     
     def get_config(self) -> dict:
-        """获取当前模块的配置字典（不包含llm_config_pool）"""
+        """Get current module configuration dictionary (excluding llm_config_pool)."""
         config = {
             "llm_config": self._serialize_llm_config(self.llm_config),
             "name": self.name,
             "description": self.description,
         }
         
-        # 序列化agent pool
+        # Serialize agent pool
         if self.debater_agents:
             agent_data = []
             for agent in self.debater_agents:
@@ -852,7 +852,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
                 agent_data.append(agent_info)
             config["debater_agents"] = agent_data
         
-        # 序列化judge agent
+        # Serialize judge agent
         if self.judge_agent:
             config["judge_agent"] = {
                 "name": self.judge_agent.name,
@@ -864,22 +864,22 @@ class MultiAgentDebateActionGraph(ActionGraph):
     
     @classmethod
     def from_dict(cls, data: Dict[str, Any], **kwargs) -> 'MultiAgentDebateActionGraph':
-        """从配置字典创建MultiAgentDebateActionGraph实例（不重建llm_config_pool）"""
-        # 创建实例
+        """Create MultiAgentDebateActionGraph instance from config dict (does not rebuild llm_config_pool)."""
+        # Create instance
         instance = cls()
         
-        # 重建llm_config
+        # Rebuild llm_config
         if data.get("llm_config"):
             instance.llm_config = instance._deserialize_llm_config(data["llm_config"])
         
-        # 设置其他属性
+        # Set other properties
         if data.get("name"):
             instance.name = data["name"]
         
         if data.get("description"):
             instance.description = data["description"]
         
-        # 重建agent pool
+        # Rebuild agent pool
         if data.get("debater_agents"):
             agents = []
             for agent_info in data["debater_agents"]:
@@ -887,7 +887,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
                     agent_config = agent_info.get("config", {})
                     llm_config = instance._deserialize_llm_config(agent_config.get("llm_config"))
                     
-                    # 从agent_config中移除可能重复的字段
+                    # Remove potentially duplicate fields from agent_config
                     agent_config_clean = {k: v for k, v in agent_config.items() 
                                         if k not in ['name', 'description', 'llm_config']}
                     
@@ -899,19 +899,19 @@ class MultiAgentDebateActionGraph(ActionGraph):
                     )
                     agents.append(agent)
                 except Exception as e:
-                    print(f"警告: 重建agent {agent_info.get('name', 'unknown')}失败: {e}")
+                    print(f"Warning: Failed to rebuild agent {agent_info.get('name', 'unknown')}: {e}")
                     continue
             
             instance.debater_agents = agents
         
-        # 重建judge agent
+        # Rebuild judge agent
         if data.get("judge_agent"):
             try:
                 judge_info = data["judge_agent"]
                 judge_config = judge_info.get("config", {})
                 llm_config = instance._deserialize_llm_config(judge_config.get("llm_config"))
                 
-                # 从judge_config中移除可能重复的字段
+                # Remove potentially duplicate fields from judge_config
                 judge_config_clean = {k: v for k, v in judge_config.items() 
                                     if k not in ['name', 'description', 'llm_config']}
                 
@@ -922,42 +922,42 @@ class MultiAgentDebateActionGraph(ActionGraph):
                     **judge_config_clean
                 )
             except Exception as e:
-                print(f"警告: 重建judge agent失败: {e}")
+                print(f"Warning: Failed to rebuild judge agent: {e}")
         
         return instance
     
     @classmethod
     def load_module(cls, path: str, llm_config: LLMConfig = None, **kwargs) -> 'MultiAgentDebateActionGraph':
-        """从文件加载MultiAgentDebateActionGraph实例（类方法，不重建llm_config_pool）"""
+        """Load MultiAgentDebateActionGraph instance from file (class method, does not rebuild llm_config_pool)."""
         if not os.path.exists(path):
-            raise FileNotFoundError(f"模块配置文件不存在: {path}")
+            raise FileNotFoundError(f"Module configuration file not found: {path}")
         
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
         except json.JSONDecodeError as e:
-            raise ValueError(f"配置文件格式错误: {e}")
+            raise ValueError(f"Configuration file format error: {e}")
         except Exception as e:
-            raise RuntimeError(f"读取配置文件失败: {e}")
+            raise RuntimeError(f"Failed to read configuration file: {e}")
         
-        # 创建实例
+        # Create instance
         instance = cls()
         
-        # 重建llm_config
+        # Rebuild llm_config
         if config.get("llm_config"):
             try:
                 instance.llm_config = instance._deserialize_llm_config(config["llm_config"])
             except Exception as e:
-                print(f"警告: 重建llm_config失败: {e}")
+                print(f"Warning: Failed to rebuild llm_config: {e}")
         
-        # 设置其他属性
+        # Set other properties
         if config.get("name"):
             instance.name = config["name"]
         
         if config.get("description"):
             instance.description = config["description"]
         
-        # 加载agent pool
+        # Load agent pool
         agent_pool_file = config.get("agent_pool_file")
         if agent_pool_file and os.path.exists(agent_pool_file):
             try:
@@ -969,43 +969,43 @@ class MultiAgentDebateActionGraph(ActionGraph):
                     try:
                         agent_path = agent_info.get("file_path")
                         if agent_path and os.path.exists(agent_path):
-                            # 使用agent的load_module方法
+                            # Use agent's load_module method
                             agent = CustomizeAgent.from_file(
                                 path=agent_path,
                                 llm_config=instance.llm_config or llm_config
                             )
                             agents.append(agent)
                         else:
-                            print(f"警告: agent文件不存在: {agent_path}")
+                            print(f"Warning: Agent file not found: {agent_path}")
                     except Exception as e:
-                        print(f"警告: 加载agent {agent_info.get('name', 'unknown')}失败: {e}")
+                        print(f"Warning: Failed to load agent {agent_info.get('name', 'unknown')}: {e}")
                         continue
                 
                 instance.debater_agents = agents
-                print(f"从 {agent_pool_file} 加载了 {len(agents)} 个agents")
+                print(f"Loaded {len(agents)} agents from {agent_pool_file}")
             except Exception as e:
-                print(f"警告: 加载agent pool失败: {e}")
+                print(f"Warning: Failed to load agent pool: {e}")
         
-        # 加载judge agent
+        # Load judge agent
         judge_agent_file = config.get("judge_agent_file")
         if judge_agent_file and os.path.exists(judge_agent_file):
             try:
-                # 使用agent的from_file方法
+                # Use agent's from_file method
                 instance.judge_agent = CustomizeAgent.from_file(
                     path=judge_agent_file,
                     llm_config=instance.llm_config or llm_config
                 )
-                print(f"从 {judge_agent_file} 加载了judge agent")
+                print(f"Loaded judge agent from {judge_agent_file}")
             except Exception as e:
-                print(f"警告: 加载judge agent失败: {e}")
+                print(f"Warning: Failed to load judge agent: {e}")
         
-        print(f"从 {path} 加载了模块配置")
+        print(f"Loaded module configuration from {path}")
         return instance
     
 
     
     def _serialize_llm_config(self, llm_config) -> Optional[Dict[str, Any]]:
-        """序列化LLM配置（只保存模型名称和基本参数）"""
+        """Serialize LLM configuration (only saves model name and basic parameters)."""
         if not llm_config:
             return None
         
@@ -1018,7 +1018,7 @@ class MultiAgentDebateActionGraph(ActionGraph):
         return config_info
     
     def _deserialize_llm_config(self, config_info: Optional[Dict[str, Any]]) -> Optional[LLMConfig]:
-        """反序列化LLM配置（从环境变量重建）"""
+        """Deserialize LLM configuration (reconstructed from environment variables)."""
         if not config_info:
             return None
         

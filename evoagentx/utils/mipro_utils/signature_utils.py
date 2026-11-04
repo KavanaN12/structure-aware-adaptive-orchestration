@@ -184,7 +184,7 @@ def make_signature(
     signature: Union[str, Dict[str, Tuple[type, FieldInfo]]],
     instructions: Optional[str] = None,
     signature_name: str = "StringSignature",
-    extra_fields: Optional[Dict[str, Tuple[type, FieldInfo]]] = None,  # ✅ 新参数
+    extra_fields: Optional[Dict[str, Tuple[type, FieldInfo]]] = None,  # ✅ New parameter
 ) -> Type[Signature]:
     """Create a new Signature subclass with the specified fields and instructions."""
 
@@ -268,7 +268,7 @@ def signature_from_registry(
             signature_name = f"{key}Signature"
         else:
             # if the key is not a valid identifier, we need to add an underscore
-            # 打印warning
+            # Print warning
             print(f"Warning: The key `{key}` is not a valid identifier, so we will add an underscore to it.")
             signature_name = f"DefaultSignature_{len(signature_dict)}"
 

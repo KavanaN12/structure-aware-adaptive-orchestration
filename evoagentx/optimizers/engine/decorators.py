@@ -91,7 +91,7 @@ class OptimizeParam:
         return []
 
 
-# 用函数封装装饰器实例
+# Wrap decorator instance with function
 def optimize_param(*args, **kwargs):
     return OptimizeParam(*args, **kwargs)
 

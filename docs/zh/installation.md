@@ -1,29 +1,29 @@
-# EvoAgentX 安装指南
+# Installation Guide for EvoAgentX
 
-本指南将引导您完成在系统上安装 EvoAgentX、设置所需依赖项以及为您的项目配置框架的全过程。
+This guide will walk you through the process of installing EvoAgentX on your system, setting up the required dependencies, and configuring the framework for your projects.
 
-## 前置条件
+## Prerequisites
 
-在安装 EvoAgentX 之前，请确保您具备以下前置条件：
+Before installing EvoAgentX, make sure you have the following prerequisites:
 
-- Python 3.10 或更高版本  
-- pip（Python 包安装器）  
-- Git（用于克隆仓库）  
-- Conda（推荐用于环境管理，但可选）  
+- Python 3.11 or higher
+- pip (Python package installer)
+- Git (for cloning the repository)
+- Conda (recommended for environment management, but optional)
 
-## 安装方法
+## Installation Methods
 
-安装 EvoAgentX 有多种方式。请选择最符合您需求的方法。
+There are several ways to install EvoAgentX. Choose the method that best suits your needs.
 
-### 方法 1：使用 pip（推荐）
+### Method 1: Using pip (Recommended)
 
-安装 EvoAgentX 最简单的方法是使用 pip：
+The simplest way to install EvoAgentX is using pip:
 
 ```bash
 pip install git+https://github.com/EvoAgentX/EvoAgentX.git
 ```
 
-可选功能依赖（按需安装）：
+Optional feature sets:
 
 ```bash
 pip install "evoagentx[rag]"
@@ -35,49 +35,49 @@ pip install "evoagentx[viz]"
 pip install "evoagentx[all]"
 ```
 
-### 方法 2：从源代码安装（开发者专用）
+### Method 2: From Source (For Development)
 
-如果您希望为 EvoAgentX 做贡献，或需要获取最新的开发版本，可以直接从源代码安装：
+If you want to contribute to EvoAgentX or need the latest development version, you can install it directly from the source:
 
 ```bash
-# 克隆仓库
-git clone https://github.com/EvoAgentX/EvoAgentX/
+# Clone the repository
+git clone https://github.com/EvoAgentX/EvoAgentX.git
 
-# 进入项目目录
+# Navigate to the project directory
 cd EvoAgentX
 
-# 以开发模式安装包
+# Install the package in development mode
 pip install -e .
 ```
 
-### 方法 3：使用 Conda 环境（推荐用于隔离）
+### Method 3: Using Conda Environment (Recommended for Isolation)
 
-如果您偏好使用 Conda 来管理 Python 环境，请按以下步骤操作：
+If you prefer to use Conda for managing your Python environments, follow these steps:
 
 ```bash hl_lines="4-5"
-# 创建新的conda环境
-conda create -n evoagentx python=3.10
+# Create a new conda environment
+conda create -n evoagentx python=3.11
 
-# 激活环境
+# Activate the environment
 conda activate evoagentx
 
-# 安装包
+# Install the package dependencies
 pip install -e ".[dev]"
-# 或者按需安装可选功能
+# Or install with optional features
 pip install -e ".[dev,rag,tools]"
-# 或者以开发模式安装
+# OR install in development mode
 pip install -e .
 ```
 
-## 验证安装
+## Verifying Installation
 
-要验证 EvoAgentX 是否已正确安装，请运行以下 Python 代码：
+To verify that EvoAgentX has been installed correctly, run the following Python code:
 
 ```python
 import evoagentx
 
-# 打印版本
+# Print the version
 print(evoagentx.__version__)
 ```
 
-您应该能在控制台看到 EvoAgentX 当前的版本号。
+You should see the current version of EvoAgentX printed to the console.

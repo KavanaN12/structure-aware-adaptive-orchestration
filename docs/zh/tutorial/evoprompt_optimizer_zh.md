@@ -1,39 +1,39 @@
-# EvoPrompt 优化器教程
+# EvoPrompt Optimizer Tutorial
 
-本教程将指导您在 EvoAgentX 中设置和运行 EvoPrompt 优化器。我们将使用 BIG-Bench Hard 基准测试作为示例，展示如何通过遗传算法 (GA) 和差分进化 (DE) 算法来优化多代理工作流的提示。
+This tutorial will guide you through the process of setting up and running the EvoPrompt optimizer in EvoAgentX. We'll use the BIG-Bench Hard benchmark as an example to demonstrate how to optimize multi-agent workflow prompts using Genetic Algorithm (GA) and Differential Evolution (DE) algorithms.
 
-## 1. 概述
+## 1. Overview
 
-EvoAgentX 中的 EvoPrompt 优化器使您能够：
+The EvoPrompt optimizer in EvoAgentX enables you to:
 
-- 使用进化算法自动优化多代理工作流中的提示
-- 支持遗传算法 (GA) 和差分进化 (DE) 两种优化算法
-- 在基准数据集上评估优化结果
-- 支持多节点提示并行进化和组合优化
-- 提供详细的训练过程可视化和日志记录
+- Automatically optimize prompts in multi-agent workflows using evolutionary algorithms
+- Support both Genetic Algorithm (GA) and Differential Evolution (DE) optimization algorithms
+- Evaluate optimization results on benchmark datasets
+- Support parallel evolution and combination optimization of multi-node prompts
+- Provide detailed training process visualization and logging
 
-## 2. 性能表现
+## 2. Performance Results
 
-基于我们在 BIG-Bench Hard 数据集上的实验结果，EvoPrompt 优化器在多个任务上展现了显著的性能提升：
+Based on our experimental results on the BIG-Bench Hard dataset, the EvoPrompt optimizer demonstrates significant performance improvements across multiple tasks:
 
-### 性能对比表
+### Performance Comparison Table
 
-| 任务 | COT基线 | GA最佳 | DE最佳 | GA提升 | DE提升 |
-|------|---------|---------|---------|---------|---------|
+| Task | COT Baseline | GA Best | DE Best | GA Improvement | DE Improvement |
+|------|-------------|---------|---------|----------------|----------------|
 | **snarks** | 0.7109 | 0.8281 | 0.8281 | +16.5% | +16.5% |
 | **geometric_shapes** | 0.3950 | 0.3700 | 0.4250 | -6.3% | +7.6% |
 | **multistep_arithmetic_two** | 0.9450 | 0.9850 | 0.9750 | +4.2% | +3.2% |
 | **ruin_names** | 0.5150 | 0.6850 | 0.7400 | +33.0% | +43.7% |
 
-### 关键发现
-- **ruin_names** 任务获得了最高的性能提升，DE算法提升达43.7%
-- **snarks** 任务在两种算法下都获得了相同且优异的表现
-- **multistep_arithmetic_two** 虽然基线最高，但仍取得了稳定的改进
-- 训练过程图表可在相应的 `performance_summary_OVERALL.png` 文件中查看
+### Key Findings
+- **ruin_names** task achieved the highest improvement, with DE algorithm reaching 43.7% improvement
+- **snarks** task achieved identical and strong performance with both algorithms
+- **multistep_arithmetic_two** despite having the highest baseline, still achieved consistent improvements
+- Training process charts can be viewed in the corresponding `performance_summary_OVERALL.png` files
 
-## 3. 环境设置
+## 3. Setting Up the Environment
 
-首先，让我们导入设置 EvoPrompt 优化器所需的模块：
+First, let's import the necessary modules for setting up the EvoPrompt optimizer:
 
 ```python
 import asyncio
@@ -49,50 +49,50 @@ from evoagentx.optimizers.engine.registry import ParamRegistry
 from evoagentx.core.logging import logger
 ```
 
-### 配置 LLM 模型
+### Configure the LLM Models
 
-您需要有效的 API 密钥来初始化 LLM。有关如何设置 API 密钥的详细信息，请参见 [快速开始](../quickstart.md)。
+You'll need a valid API key to initialize the LLM. See [Quickstart](../quickstart.md) for more details on how to set up your API key.
 
 ```python
 load_dotenv()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 if not OPENAI_API_KEY:
-    raise ValueError("在环境变量中未找到 OPENAI_API_KEY。")
+    raise ValueError("OPENAI_API_KEY not found in environment variables.")
 
-# 进化用 LLM 配置（用于生成变异的提示）
+# Evolution LLM configuration (for generating mutated prompts)
 evo_llm_config = OpenAILLMConfig(
     model="gpt-4.1-nano",
     openai_key=OPENAI_API_KEY,
     stream=False,
     top_p=0.95,
-    temperature=0.5  # 较高的温度用于生成多样化的提示
+    temperature=0.5  # Higher temperature for diverse prompt generation
 )
 
-# 评估用 LLM 配置（用于任务执行）
+# Evaluation LLM configuration (for task execution)
 eval_llm_config = OpenAILLMConfig(
     model="gpt-4.1-nano",
     openai_key=OPENAI_API_KEY,
     stream=False,
-    temperature=0  # 确定性评估
+    temperature=0  # Deterministic evaluation
 )
 llm = OpenAILLM(config=eval_llm_config)
 ```
 
-## 4. 设置组件
+## 4. Setting Up the Components
 
-### 第1步：定义程序工作流
+### Step 1: Define Program Workflow
 
-EvoPrompt 优化器需要一个程序类来定义工作流逻辑。以下是一个使用多提示投票机制的示例：
+The EvoPrompt optimizer requires a program class that defines the workflow logic. Here's an example using a multi-prompt voting mechanism:
 
 ```python
 class SarcasmClassifierProgram:
     """
-    一个使用三提示多数投票集成来分类讽刺的程序。
-    每个提示都是一个独立的"投票者"，可以独立进化。
+    A program using three-prompt majority voting ensemble for sarcasm classification.
+    Each prompt serves as an independent "voter" that can evolve independently.
     """
     def __init__(self, model: OpenAILLM):
         self.model = model
-        # 三个不同的通用提示节点，用于多样化的任务处理
+        # Three different generic prompt nodes for diverse task handling
         self.prompt_direct = "As a straightforward responder, follow the task instruction exactly and provide the final answer."
         self.prompt_expert = "As an expert assistant, interpret the task instruction carefully and provide the final answer."
         self.prompt_cot = "As a thoughtful assistant, think step-by-step, then follow the task instruction and provide the final answer."
@@ -121,77 +121,77 @@ class SarcasmClassifierProgram:
         return most_common_answer, {"votes": answers}
 
     def save(self, path: str):
-        # 此处可添加保存逻辑
+        # Add saving logic here
         pass
 
     def load(self, path: str):
-        # 此处可添加加载逻辑
+        # Add loading logic here
         pass
 ```
 
 !!! note
-    定义工作流时，请注意以下关键点：
+    When defining your workflow, pay attention to the following key points:
     
-    1. **多提示节点**：程序中定义的每个提示变量（如 `prompt_direct`、`prompt_expert`、`prompt_cot`）都可以作为独立的优化节点。
+    1. **Multi-prompt Nodes**: Each prompt variable defined in the program (like `prompt_direct`, `prompt_expert`, `prompt_cot`) can serve as an independent optimization node.
     
-    2. **投票机制**：使用多提示投票可以提高结果的鲁棒性，每个提示节点独立进化。
+    2. **Voting Mechanism**: Using multi-prompt voting can improve result robustness, with each prompt node evolving independently.
     
-    3. **结果解析**：确保 `__call__` 方法返回的格式与基准测试评估要求一致。
+    3. **Result Parsing**: Ensure the format returned by the `__call__` method is consistent with benchmark evaluation requirements.
 
-### 第2步：注册提示参数
+### Step 2: Register Prompt Parameters
 
-使用 `ParamRegistry` 来跟踪需要优化的提示节点：
+Use `ParamRegistry` to track the prompt nodes that need optimization:
 
 ```python
-# 设置基准测试和程序
+# Set up benchmark and program
 benchmark = BIGBenchHard("snarks", dev_sample_num=15, seed=10)
 program = SarcasmClassifierProgram(model=llm)
 
-# 注册提示节点
+# Register prompt nodes
 registry = ParamRegistry()
 registry.track(program, "prompt_direct", name="direct_prompt_node")
 registry.track(program, "prompt_expert", name="expert_prompt_node")
 registry.track(program, "prompt_cot", name="cot_prompt_node")
 ```
 
-### 第3步：准备基准测试
+### Step 3: Prepare the Benchmark
 
-我们使用 BIG-Bench Hard 基准测试，它包含各种具有挑战性的任务：
+We use the BIG-Bench Hard benchmark, which contains various challenging tasks:
 
 ```python
-# 可用的任务包括
+# Available tasks include
 tasks = [
-    "snarks",                    # 讽刺识别
-    "geometric_shapes",          # 几何形状识别
-    "multistep_arithmetic_two",  # 多步算术
-    "ruin_names",               # 损坏名称识别
-    "sports_understanding",      # 体育理解
-    "logical_deduction_three_objects",  # 逻辑推理
-    # ... 更多任务
+    "snarks",                    # Sarcasm detection
+    "geometric_shapes",          # Geometric shape recognition
+    "multistep_arithmetic_two",  # Multi-step arithmetic
+    "ruin_names",               # Corrupted name recognition
+    "sports_understanding",      # Sports comprehension
+    "logical_deduction_three_objects",  # Logical reasoning
+    # ... more tasks
 ]
 
-# 初始化基准测试
+# Initialize benchmark
 benchmark = BIGBenchHard(
     task_name="snarks", 
-    dev_sample_num=15,  # 开发集样本数
-    seed=10             # 随机种子确保结果可重现
+    dev_sample_num=15,  # Number of development set samples
+    seed=10             # Random seed for reproducible results
 )
 ```
 
-## 5. 配置和运行 EvoPrompt 优化器
+## 5. Configuring and Running the EvoPrompt Optimizer
 
-### 差分进化 (DE) 优化器
+### Differential Evolution (DE) Optimizer
 
-DE 算法通过差分变异和交叉操作来优化提示：
+The DE algorithm optimizes prompts through differential mutation and crossover operations:
 
 ```python
-# 配置参数
-POPULATION_SIZE = 4           # 种群大小
-ITERATIONS = 10              # 迭代次数
-CONCURRENCY_LIMIT = 100      # 并发限制
-COMBINATION_SAMPLE_SIZE = 3  # 每次组合的样本大小
+# Configuration parameters
+POPULATION_SIZE = 4           # Population size
+ITERATIONS = 10              # Number of iterations
+CONCURRENCY_LIMIT = 100      # Concurrency limit
+COMBINATION_SAMPLE_SIZE = 3  # Sample size per combination
 
-# DE 优化器
+# DE Optimizer
 optimizer_DE = DEOptimizer(
     registry=registry,
     program=program,
@@ -200,27 +200,27 @@ optimizer_DE = DEOptimizer(
     llm_config=evo_llm_config,
     concurrency_limit=CONCURRENCY_LIMIT,
     combination_sample_size=COMBINATION_SAMPLE_SIZE,
-    enable_logging=True,         # 启用日志记录
-    enable_early_stopping=True,  # 启用早停机制
-    early_stopping_patience=3    # 早停容忍轮数
+    enable_logging=True,         # Enable logging
+    enable_early_stopping=True,  # Enable early stopping
+    early_stopping_patience=3    # Early stopping patience
 )
 
-# 运行优化
-logger.info("使用 DE 优化...")
+# Run optimization
+logger.info("Optimizing with DE...")
 await optimizer_DE.optimize(benchmark=benchmark)
 
-# 评估结果
-logger.info("使用 DE 评估...")
+# Evaluate results
+logger.info("Evaluating with DE...")
 de_metrics = await optimizer_DE.evaluate(benchmark=benchmark, eval_mode="test")
-logger.info(f"DE 结果: {de_metrics['accuracy']}")
+logger.info(f"DE results: {de_metrics['accuracy']}")
 ```
 
-### 遗传算法 (GA) 优化器
+### Genetic Algorithm (GA) Optimizer
 
-GA 算法通过选择、交叉和变异操作来优化提示：
+The GA algorithm optimizes prompts through selection, crossover, and mutation operations:
 
 ```python
-# GA 优化器
+# GA Optimizer
 optimizer_GA = GAOptimizer(
     registry=registry,
     program=program,
@@ -234,60 +234,60 @@ optimizer_GA = GAOptimizer(
     early_stopping_patience=3
 )
 
-# 运行优化
-logger.info("使用 GA 优化...")
+# Run optimization
+logger.info("Optimizing with GA...")
 await optimizer_GA.optimize(benchmark=benchmark)
 
-# 评估结果
-logger.info("使用 GA 评估...")
+# Evaluate results
+logger.info("Evaluating with GA...")
 ga_metrics = await optimizer_GA.evaluate(benchmark=benchmark, eval_mode="test")
-logger.info(f"GA 结果: {ga_metrics['accuracy']}")
+logger.info(f"GA results: {ga_metrics['accuracy']}")
 ```
 
-## 6. 优化参数详解
+## 6. Optimization Parameters Explained
 
-### 关键参数说明
+### Key Parameter Descriptions
 
-- `population_size`: 种群大小，决定每一代的个体数量
-- `iterations`: 进化迭代次数
-- `combination_sample_size`: 组合评估时的样本数量，用于减少计算开销
-- `concurrency_limit`: 并发请求限制，控制对LLM API的并发调用
-- `enable_early_stopping`: 是否启用早停机制，在性能不再提升时提前终止
-- `early_stopping_patience`: 早停容忍轮数
+- `population_size`: Population size, determines the number of individuals per generation
+- `iterations`: Number of evolutionary iterations
+- `combination_sample_size`: Number of samples for combination evaluation, used to reduce computational overhead
+- `concurrency_limit`: Concurrency request limit, controls concurrent calls to LLM API
+- `enable_early_stopping`: Whether to enable early stopping mechanism when performance stops improving
+- `early_stopping_patience`: Early stopping patience rounds
 
-### 算法特点对比
+### Algorithm Characteristics Comparison
 
-| 算法 | 特点 | 适用场景 |
-|------|------|----------|
-| **DE** | 基于差分变异，探索能力强 | 复杂优化景观，需要全局搜索 |
-| **GA** | 基于选择和交叉，收敛稳定 | 已知较好解的局部优化 |
+| Algorithm | Characteristics | Applicable Scenarios |
+|-----------|-----------------|---------------------|
+| **DE** | Based on differential mutation, strong exploration capability | Complex optimization landscapes requiring global search |
+| **GA** | Based on selection and crossover, stable convergence | Local optimization with known good solutions |
 
-## 7. 日志和可视化
+## 7. Logging and Visualization
 
-优化器会自动生成详细的日志文件和可视化图表：
+The optimizer automatically generates detailed log files and visualization charts:
 
-### 日志文件结构
+### Log File Structure
 ```
 node_evolution_logs_{ALGO}_{MODEL}_{TASK}_{TIMESTAMP}/
-├── combo_generation_XX_log.csv          # 每代组合评估日志
-├── evaluation_testset_test_*.csv         # 测试集评估结果
-├── optimization_summary_{algo}.csv       # 优化摘要
-├── best_config.json                      # 机器可读的最优配置（自动保存）
-├── performance_summary_OVERALL.png      # 训练过程可视化
-└── individual_plots/                     # 单个节点性能图表
+├── combo_generation_XX_log.csv          # Combination evaluation logs per generation
+├── evaluation_testset_test_*.csv         # Test set evaluation results
+├── optimization_summary_{algo}.csv       # Optimization summary
+├── best_config.json                      # Machine-readable best config (auto-saved)
+├── performance_summary_OVERALL.png      # Training process visualization
+└── individual_plots/                     # Individual node performance charts
     └── performance_plot_*.png
 ```
 
-### 可视化图表
+### Visualization Charts
 
-优化器会生成训练过程的可视化图表，展示：
-- 每代最佳性能和平均性能
-- 各个提示节点的进化轨迹
-- 组合性能的收敛曲线
+The optimizer generates visualization charts of the training process, showing:
+- Best and average performance per generation
+- Evolution trajectories of individual prompt nodes
+- Convergence curves of combination performance
 
-## 8. 完整示例
+## 8. Complete Example
 
-以下是一个完整的运行示例：
+Here's a complete running example:
 
 ```python
 import asyncio
@@ -299,18 +299,18 @@ from evoagentx.models import OpenAILLM, OpenAILLMConfig
 from evoagentx.optimizers.engine.registry import ParamRegistry
 
 async def main():
-    # 环境设置
+    # Environment setup
     load_dotenv()
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
     
-    # 配置
+    # Configuration
     POPULATION_SIZE = 4
     ITERATIONS = 10
     CONCURRENCY_LIMIT = 100
     COMBINATION_SAMPLE_SIZE = 3
     DEV_SAMPLE_NUM = 15
     
-    # LLM 配置
+    # LLM configuration
     evo_llm_config = OpenAILLMConfig(
         model="gpt-4.1-nano",
         openai_key=OPENAI_API_KEY,
@@ -327,17 +327,17 @@ async def main():
     )
     llm = OpenAILLM(config=eval_llm_config)
     
-    # 设置基准测试和程序
+    # Set up benchmark and program
     benchmark = BIGBenchHard("snarks", dev_sample_num=DEV_SAMPLE_NUM, seed=10)
     program = SarcasmClassifierProgram(model=llm)
     
-    # 注册提示节点
+    # Register prompt nodes
     registry = ParamRegistry()
     registry.track(program, "prompt_direct", name="direct_prompt_node")
     registry.track(program, "prompt_expert", name="expert_prompt_node")  
     registry.track(program, "prompt_cot", name="cot_prompt_node")
     
-    # DE 优化
+    # DE optimization
     optimizer_DE = DEOptimizer(
         registry=registry,
         program=program,
@@ -351,59 +351,59 @@ async def main():
     
     await optimizer_DE.optimize(benchmark=benchmark)
     de_metrics = await optimizer_DE.evaluate(benchmark=benchmark, eval_mode="test")
-    print(f"DE 结果: {de_metrics['accuracy']}")
+    print(f"DE results: {de_metrics['accuracy']}")
 
 if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-完整的工作示例请参考 [evoprompt_workflow.py](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/optimization/evoprompt/evoprompt_workflow.py)。
+For a complete working example, please refer to [evoprompt_workflow.py](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/optimization/evoprompt/evoprompt_workflow.py).
 
-## 9. 对象使用与 JSON 持久化
+## 9. Using the Optimized Program and Persisting JSON
 
-- 直接使用优化后的对象
-  - `optimize()` 完成后，优化器会自动将最优提示写回已注册的节点。传入的 `program` 实例即为“可直接使用”的最终工作流对象。
+- Optimized Program Object
+  - After `optimize()` finishes, the optimizer automatically applies the best prompts back into your registered nodes. The `program` instance you passed in is already ready to use for downstream inference without extra steps.
 
-- 自动保存 JSON
-  - 日志目录内会同时保存 `best_config.json`，其内容为 `{ 节点名: 最优提示 }` 的映射，便于后续复用或审计。
+- Auto-Saved JSON
+  - Alongside CSV logs, the optimizer also saves `best_config.json` in the log directory. This contains a simple mapping of `{ node_name: optimized_prompt }`.
 
-- 在新实例中复用（两种方式）
-  - 方式一（助手方法）：`optimizer.load_and_apply_config("/path/to/best_config.json")`
-  - 方式二（注册表）：读取 JSON 后，逐项 `registry.set(name, value)` 应用到新建的 program
+- Reload In A New Process/Instance
+  - Option 1 (helper): `optimizer.load_and_apply_config("/path/to/best_config.json")`
+  - Option 2 (registry): load JSON and call `registry.set(name, value)` for each entry.
 
-最小示例：
+Minimal examples:
 
 ```python
-# 将 best_config.json 应用到新 program（基于 ParamRegistry）
+# Apply best_config.json to a fresh program via ParamRegistry
 with open(json_path, "r", encoding="utf-8") as f:
     best_cfg = json.load(f)
 for k, v in best_cfg.items():
     registry.set(k, v)
 ```
 
-参考示例：
+See examples:
 - examples/optimization/evoprompt/evoprompt_bestconfig_json.py
 - examples/optimization/evoprompt/evoprompt_save_load_json_min.py
 
-## 10. 最佳实践
+## 10. Best Practices
 
-1. **合理设置种群大小**：建议4-8个个体，平衡探索和计算开销
-2. **使用早停机制**：避免过度训练，节省计算资源
-3. **调整温度参数**：进化时使用较高温度(0.5-0.8)，评估时使用低温度(0-0.2)
-4. **监控日志**：关注收敛趋势，及时调整参数
-5. **多任务测试**：在多个任务上验证优化器的通用性
+1. **Set reasonable population size**: Recommend 4-8 individuals, balancing exploration and computational overhead
+2. **Use early stopping**: Avoid overfitting and save computational resources
+3. **Adjust temperature parameters**: Use higher temperature (0.5-0.8) for evolution, lower temperature (0-0.2) for evaluation
+4. **Monitor logs**: Pay attention to convergence trends and adjust parameters timely
+5. **Multi-task testing**: Validate optimizer generality across multiple tasks
 
-## 11. 故障排除
+## 11. Troubleshooting
 
-### 常见问题
+### Common Issues
 
-**Q: 优化过程中性能不提升？**
-A: 检查基线性能、调整温度参数、增加种群大小或迭代次数。
+**Q: Performance doesn't improve during optimization?**
+A: Check baseline performance, adjust temperature parameters, increase population size or iterations.
 
-**Q: 内存使用过高？**
-A: 减小 `concurrency_limit` 和 `combination_sample_size`。
+**Q: High memory usage?**
+A: Reduce `concurrency_limit` and `combination_sample_size`.
 
-**Q: API 调用频率限制？**
-A: 降低 `concurrency_limit`，添加适当的延迟。
+**Q: API rate limit issues?**
+A: Lower `concurrency_limit`, add appropriate delays.
 
-有关更多优化器示例和高级配置，请查看 [examples/optimization/evoprompt](https://github.com/EvoAgentX/EvoAgentX/tree/main/examples/optimization/evoprompt) 目录中的其他脚本。
+For more optimizer examples and advanced configurations, please check other scripts in the [examples/optimization/evoprompt](https://github.com/EvoAgentX/EvoAgentX/tree/main/examples/optimization/evoprompt) directory.

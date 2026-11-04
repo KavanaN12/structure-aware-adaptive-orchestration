@@ -1,42 +1,60 @@
-# AFlow 优化器教程
+# AFlow Optimizer Tutorial
 
-本教程将指导你如何使用 EvoAgentX 的 AFlow 优化器来优化你的工作流。AFlow 优化器是一个强大的工具，可以帮助你自动优化工作流的性能。
+This tutorial will guide you through the process of setting up and running the [AFlow](https://arxiv.org/abs/2410.10762) optimizer in EvoAgentX. We'll use the HumanEval benchmark as an example to demonstrate how to optimize a multi-agent workflow for code generation tasks.
 
-## 1. 概述
+## 1. Overview
 
-AFlow 优化器是 EvoAgentX 框架中的一个重要组件，它提供了以下功能：
+The AFlow optimizer in EvoAgentX enables you to:
 
-- 自动优化工作流的性能
-- 支持多种优化策略
-- 提供详细的优化报告
-- 支持自定义优化目标
+- Automatically optimize multi-agent workflows for specific task types (code generation, QA, math, etc.)
+- Support different types of operators (Custom, CustomCodeGenerate, Test, ScEnsemble, etc.)
+- Evaluate optimization results on benchmark datasets
+- Use different LLMs for optimization and execution
 
-## 2. 设置 AFlow 优化器
+## 2. Setting Up the Environment
 
-首先，你需要导入相关模块并设置 AFlow 优化器。
+First, let's import the necessary modules for setting up the AFlow optimizer:
 
-```python
-from evoagentx.optimizers import AFlowOptimizer
-from evoagentx.config import Config
-from evoagentx.models import OpenAIConfig, OpenAI
-```
-
-### 配置 LLM 模型
-你需要一个有效的 OpenAI API 密钥来初始化 LLM。建议将 API 密钥保存在 `.env` 文件中，并使用 `load_dotenv` 函数加载它：
 ```python
 import os
 from dotenv import load_dotenv
+from evoagentx.optimizers import AFlowOptimizer
+from evoagentx.models import LiteLLMConfig, LiteLLM, OpenAILLMConfig, OpenAILLM
+from evoagentx.benchmark import AFlowHumanEval
+
+# Load environment variables
 load_dotenv()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-llm_config = OpenAIConfig(model="gpt-4", openai_key=OPENAI_API_KEY)
-llm = OpenAI(config=llm_config)
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 ```
 
-## 3. 设置组件
+### Configure the LLM Models
 
-### 第一步：定义任务配置
+Following the settings in the [original AFlow implementation](https://github.com/FoundationAgents/MetaGPT/tree/main/examples/aflow), the AFlow optimizer uses two different LLMs:
+1. An optimizer LLM (e.g., Claude 3.5 Sonnet) for workflow optimization
+2. An executor LLM (e.g., GPT-4o-mini) for task execution
 
-AFlow 优化器需要一个配置来指定任务类型和可用的操作符。以下是不同任务类型的示例配置：
+```python
+# Configure the optimizer LLM (Claude 3.5 Sonnet)
+claude_config = LiteLLMConfig(
+    model="anthropic/claude-3-5-sonnet-20240620", 
+    anthropic_key=ANTHROPIC_API_KEY
+)
+optimizer_llm = LiteLLM(config=claude_config)
+
+# Configure the executor LLM (GPT-4o-mini)
+openai_config = OpenAILLMConfig(
+    model="gpt-4o-mini", 
+    openai_key=OPENAI_API_KEY
+)
+executor_llm = OpenAILLM(config=openai_config)
+```
+
+## 3. Setting Up the Components
+
+### Step 1: Define Task Configuration
+
+The AFlow optimizer requires a configuration that specifies the task type and available operators. Here's an example configuration for different task types:
 
 ```python
 EXPERIMENTAL_CONFIG = {
@@ -63,13 +81,13 @@ EXPERIMENTAL_CONFIG = {
 }
 ```
 
-### 第二步：定义初始工作流
+### Step 2: Define initial workflow 
 
-AFlow 优化器需要两个文件：
-- `graph.py`：该文件用 Python 代码定义初始工作流图。
-- `prompt.py`：该文件定义工作流中使用的提示。
+The AFlow optimizer requires two files: 
+- `graph.py`: which defines the initial workflow graph in python code. 
+- `prompt.py`: which defines the prompts used in the workflow. 
 
-以下是 HumanEval 基准的 `graph.py` 文件示例：
+Below is an example of the `graph.py` file for the HumanEval benchmark:
 
 ```python
 import evoagentx.workflow.operators as operator
@@ -94,26 +112,26 @@ class Workflow:
 
     async def __call__(self, problem: str, entry_point: str):
         """
-        工作流的实现
-        Custom 操作符可以生成任何你想要的内容。
-        但当你想获取标准代码时，应该使用 custom_code_generate 操作符。
+        Implementation of the workflow
+        Custom operator to generate anything you want.
+        But when you want to get standard code, you should use custom_code_generate operator.
         """
         # await self.custom(input=, instruction="")
-        solution = await self.custom_code_generate(problem=problem, entry_point=entry_point, instruction=prompt_custom.GENERATE_PYTHON_CODE_PROMPT) # 但当你想获取标准代码时，应该使用 customcodegenerator
+        solution = await self.custom_code_generate(problem=problem, entry_point=entry_point, instruction=prompt_custom.GENERATE_PYTHON_CODE_PROMPT) # But When you want to get standard code ,you should use customcodegenerator.
         return solution['response']
 ```
 
-!!! 注意
-    在定义工作流时，请注意以下关键点：
+!!! note
+    When defining your workflow, please pay attention to the following key points:
 
-    1. **提示导入路径**：确保正确指定 `prompt.py` 的导入路径（例如 `examples.aflow.code_generation.prompt`）。此路径应该与你的项目结构匹配，以便正确加载提示。
+    1. **Prompt Import Path**: Ensure the import path for `prompt.py` is correctly specified (e.g., `examples.aflow.code_generation.prompt`). This path should match your project structure to enable proper prompt loading.
 
-    2. **操作符初始化**：在 `__init__` 函数中，你必须初始化工作流中将使用的所有操作符。每个操作符都应该使用适当的 LLM 实例进行实例化。
+    2. **Operator Initialization**: In the `__init__` function, you must initialize all operators that will be used in the workflow. Each operator should be instantiated with the appropriate LLM instance. 
 
-    3. **工作流执行**：`__call__` 函数是工作流执行的主要入口点。它应该定义工作流的完整执行逻辑，并返回将用于评估的最终输出。
+    3. **Workflow Execution**: The `__call__` function serves as the main entry point for workflow execution. It should define the complete execution logic of your workflow and return the final output that will be used for evaluation.
 
 
-以下是 HumanEval 基准的 `prompt.py` 文件示例：
+Below is an example of the `prompt.py` file for the HumanEval benchmark:
 
 ```python
 GENERATE_PYTHON_CODE_PROMPT = """
@@ -122,58 +140,57 @@ Generate a functional and correct Python code for the given problem.
 Problem: """
 ```
 
-!!! 注意 
-    如果工作流不需要任何提示，则 `prompt.py` 文件可以为空。
+!!! note 
+    If the workflow does not require any prompts, the `prompt.py` file can be empty. 
 
-### 第三步：准备基准
+### Step 3: Prepare the Benchmark
 
-在本教程中，我们将使用 AFlowHumanEval 基准。它遵循与 [原始 AFlow 实现](https://github.com/FoundationAgents/MetaGPT/tree/main/examples/aflow) 中相同的数据划分和格式。
+For this tutorial, we'll use the AFlowHumanEval benchmark. It follows the exact same data split and format as used in the [original AFlow implementation](https://github.com/FoundationAgents/MetaGPT/tree/main/examples/aflow).
 
 ```python
 # Initialize the benchmark
 humaneval = AFlowHumanEval()
 ```
 
-## 4. 配置和运行 AFlow 优化器
+## 4. Configuring and Running the AFlow Optimizer
 
-AFlow 优化器可以通过各种参数进行配置，以控制优化过程：
+The AFlow optimizer can be configured with various parameters to control the optimization process:
 
 ```python
 optimizer = AFlowOptimizer(
-    graph_path="examples/aflow/code_generation",  # 初始工作流图的路径
-    optimized_path="examples/aflow/humaneval/optimized",  # 保存优化工作流的路径
-    optimizer_llm=optimizer_llm,  # 用于优化的 LLM
-    executor_llm=executor_llm,    # 用于执行的 LLM
-    validation_rounds=3,          # 优化期间在开发集上运行验证的次数
-    eval_rounds=3,               # 测试期间在测试集上运行评估的次数
-    max_rounds=20,               # 最大优化轮数
-    **EXPERIMENTAL_CONFIG["humaneval"]  # 特定任务的配置，用于指定任务类型和可用操作符
+    graph_path="examples/aflow/code_generation",  # Path to the initial workflow graph
+    optimized_path="examples/aflow/humaneval/optimized",  # Path to save optimized workflows
+    optimizer_llm=optimizer_llm,  # LLM for optimization
+    executor_llm=executor_llm,    # LLM for execution
+    validation_rounds=3,          # Number of times to run validation on the development set during optimization
+    eval_rounds=3,               # Number of times to run evaluation on the test set during testing
+    max_rounds=20,               # Maximum optimization rounds
+    **EXPERIMENTAL_CONFIG["humaneval"]  # Task-specific configuration, used to specify the task type and available operators
 )
 ```
 
-### 运行优化
+### Running the Optimization
 
-要开始优化过程：
+To start the optimization process:
 
 ```python
-# 优化工作流
+# Optimize the workflow
 optimizer.optimize(humaneval)
 ```
 
-!!! 注意 
-    在优化过程中，工作流将在每一步骤上对开发集进行 `validation_rounds` 次验证。确保基准 `humaneval` 包含开发集（即 `self._dev_data` 不为空）。
+!!! note 
+    During optimization, the workflow will be validated on the development set for `validation_rounds` times at each step. Make sure the benchmark `humaneval` contains a development set (i.e., `self._dev_data` is not empty).
 
-### 测试优化后的工作流
+### Test the Optimized Workflow
 
-要测试优化后的工作流：
+To test the optimized workflow:
 
 ```python
-# 测试优化后的工作流
 optimizer.test(humaneval)
 ```
-默认情况下，优化器将选择验证性能最高的工作流进行测试。你还可以使用 `test_rounds: List[int]` 参数指定测试轮次。例如，要评估第二轮和第三轮，可以使用 `optimizer.test(humaneval, test_rounds=[2, 3])`。
+By default, the optimizer will choose the workflow with the highest validation performance to test. You can also specify the test rounds using the `test_rounds: List[int]` parameter. For example, to evaluate the second round and the third round, you can use `optimizer.test(humaneval, test_rounds=[2, 3])`.
 
-!!! 注意 
-    在测试期间，工作流将在测试集上进行 `eval_rounds` 次评估。确保基准 `humaneval` 包含测试集（即 `self._test_data` 不为空）。
+!!! note 
+    During testing, the workflow will be evaluated on the test set for `eval_rounds` times. Make sure the benchmark `humaneval` contains a test set (i.e., `self._test_data` is not empty).
 
-有关完整的工作示例，请参阅 [aflow_humaneval.py](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/optimization/aflow/aflow_humaneval.py)。
+For a complete working example, please refer to [aflow_humaneval.py](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/optimization/aflow/aflow_humaneval.py).

@@ -4,6 +4,7 @@ Extracts structured representations of modules, classes, functions, imports,
 call sites, and syntax errors, and provides basic structural diffing.
 """
 
+import bisect
 import tree_sitter_python
 from pydantic import BaseModel, Field
 from tree_sitter import Language, Node, Parser
@@ -147,6 +148,34 @@ class ASTAnalyzer:
         self._language = Language(tree_sitter_python.language())
         self._parser = Parser(self._language)
 
+    @staticmethod
+    def _text(node: Node, code_bytes: bytes) -> str:
+        """Safely extract text from a tree-sitter node without using node.text.
+
+        node.text returns a slice backed by the C tree buffer which can be
+        invalidated during traversal on Apple Silicon, causing SIGSEGV inside
+        pydantic-core when the resulting Python str is passed to a Pydantic
+        model constructor.  Using start_byte/end_byte to slice the original
+        Python bytes object avoids the dangling-pointer issue entirely.
+        """
+        return code_bytes[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
+
+    @staticmethod
+    def _build_line_starts(code_bytes: bytes) -> list[int]:
+        """Precompute byte offsets of line starts for fast line and column lookups."""
+        return [0] + [i + 1 for i, b in enumerate(code_bytes) if b == 10]
+
+    @staticmethod
+    def _get_line(offset: int, line_starts: list[int]) -> int:
+        """Return 1-based line number for a byte offset using binary search."""
+        return bisect.bisect_right(line_starts, offset)
+
+    @staticmethod
+    def _get_point(offset: int, line_starts: list[int]) -> tuple[int, int]:
+        """Return 1-based (line, column) for a byte offset using binary search."""
+        idx = bisect.bisect_right(line_starts, offset) - 1
+        return idx + 1, offset - line_starts[idx] + 1
+
     def analyze_file(self, file_path: str) -> ModuleStructure:
         """Parse and analyze a Python source file from disk."""
         with open(file_path, "r", encoding="utf-8") as f:
@@ -156,11 +185,12 @@ class ASTAnalyzer:
     def analyze_code(self, code: str) -> ModuleStructure:
         """Parse and analyze a Python source code string."""
         code_bytes = code.encode("utf-8")
+        line_starts = self._build_line_starts(code_bytes)
         tree = self._parser.parse(code_bytes)
         root = tree.root_node
 
         # 1. Collect syntax errors
-        syntax_errors = self._collect_syntax_errors(root, code_bytes)
+        syntax_errors = self._collect_syntax_errors(root, code_bytes, line_starts)
 
         # 2. Extract module docstring
         module_docstring = self._extract_docstring_from_block(root, code_bytes)
@@ -172,13 +202,13 @@ class ASTAnalyzer:
 
         for child in root.children:
             if child.type in ("import_statement", "import_from_statement"):
-                imports.extend(self._extract_imports(child, code_bytes))
+                imports.extend(self._extract_imports(child, code_bytes, line_starts))
             elif child.type == "function_definition":
                 functions.append(
-                    self._extract_function(child, code_bytes, is_method=False)
+                    self._extract_function(child, code_bytes, line_starts, is_method=False)
                 )
             elif child.type == "class_definition":
-                classes.append(self._extract_class(child, code_bytes))
+                classes.append(self._extract_class(child, code_bytes, line_starts))
             elif child.type == "decorated_definition":
                 # A decorated definition wraps a function or class
                 inner = self._find_decorated_target(child)
@@ -186,12 +216,12 @@ class ASTAnalyzer:
                     decorators = self._extract_decorators(child, code_bytes)
                     if inner.type == "function_definition":
                         fn = self._extract_function(
-                            inner, code_bytes, is_method=False, decorators=decorators
+                            inner, code_bytes, line_starts, is_method=False, decorators=decorators
                         )
                         functions.append(fn)
                     elif inner.type == "class_definition":
                         cls_sym = self._extract_class(
-                            inner, code_bytes, decorators=decorators
+                            inner, code_bytes, line_starts, decorators=decorators
                         )
                         classes.append(cls_sym)
 
@@ -294,15 +324,17 @@ class ASTAnalyzer:
     # Helper Extraction Methods
     # -------------------------------------------------------------------------
 
-    def _collect_syntax_errors(self, root: Node, code_bytes: bytes) -> list[ParseError]:
+    def _collect_syntax_errors(
+        self, root: Node, code_bytes: bytes, line_starts: list[int]
+    ) -> list[ParseError]:
         """Recursively scan for ERROR and MISSING nodes in the Tree-sitter CST."""
         errors: list[ParseError] = []
 
         def _traverse(node: Node):
             if node.type == "ERROR" or node.is_missing:
-                start_p = node.start_point
-                end_p = node.end_point
-                text = node.text.decode("utf-8", errors="replace") if node.text else ""
+                start_line, start_col = self._get_point(node.start_byte, line_starts)
+                end_line, end_col = self._get_point(node.end_byte, line_starts)
+                text = self._text(node, code_bytes) if node.end_byte > node.start_byte else ""
                 msg = (
                     f"Missing expected syntax token: '{node.type}'"
                     if node.is_missing
@@ -310,10 +342,10 @@ class ASTAnalyzer:
                 )
                 errors.append(
                     ParseError(
-                        line=start_p.row + 1,
-                        column=start_p.column + 1,
-                        end_line=end_p.row + 1,
-                        end_column=end_p.column + 1,
+                        line=start_line,
+                        column=start_col,
+                        end_line=end_line,
+                        end_column=end_col,
                         error_text=text,
                         is_missing=node.is_missing,
                         message=msg,
@@ -334,7 +366,7 @@ class ASTAnalyzer:
             if child.type == "expression_statement":
                 for sub in child.children:
                     if sub.type == "string":
-                        raw = sub.text.decode("utf-8", errors="replace")
+                        raw = self._text(sub, code_bytes)
                         return self._clean_docstring(raw)
             elif child.type in ("comment", "line_continuation"):
                 continue
@@ -355,18 +387,20 @@ class ASTAnalyzer:
                 return raw[len(quote) : -len(quote)].strip()
         return raw
 
-    def _extract_imports(self, node: Node, code_bytes: bytes) -> list[ImportSymbol]:
+    def _extract_imports(
+        self, node: Node, code_bytes: bytes, line_starts: list[int]
+    ) -> list[ImportSymbol]:
         """Extract structured ImportSymbols from import_statement or import_from_statement."""
         results: list[ImportSymbol] = []
-        raw_text = node.text.decode("utf-8", errors="replace").strip()
-        line = node.start_point.row + 1
+        raw_text = self._text(node, code_bytes).strip()
+        line = self._get_line(node.start_byte, line_starts)
 
         if node.type == "import_statement":
             for child in node.children:
                 if child.type == "dotted_name":
                     results.append(
                         ImportSymbol(
-                            module=child.text.decode("utf-8"),
+                            module=self._text(child, code_bytes),
                             names=[],
                             aliases={},
                             is_from=False,
@@ -379,14 +413,14 @@ class ASTAnalyzer:
                     dotted = child.child_by_field_name("name")
                     alias = child.child_by_field_name("alias")
                     mod = (
-                        dotted.text.decode("utf-8")
+                        self._text(dotted, code_bytes)
                         if dotted
-                        else child.children[0].text.decode("utf-8")
+                        else self._text(child.children[0], code_bytes)
                     )
                     alias_name = (
-                        alias.text.decode("utf-8")
+                        self._text(alias, code_bytes)
                         if alias
-                        else child.children[-1].text.decode("utf-8")
+                        else self._text(child.children[-1], code_bytes)
                     )
                     results.append(
                         ImportSymbol(
@@ -408,26 +442,26 @@ class ASTAnalyzer:
             for child in node.children:
                 if child.type in ("dotted_name", "relative_import"):
                     if not is_import_section:
-                        module_name = child.text.decode("utf-8")
+                        module_name = self._text(child, code_bytes)
                     else:
-                        names.append(child.text.decode("utf-8"))
+                        names.append(self._text(child, code_bytes))
                 elif child.type == "import":
                     is_import_section = True
                 elif is_import_section:
                     if child.type == "identifier":
-                        names.append(child.text.decode("utf-8"))
+                        names.append(self._text(child, code_bytes))
                     elif child.type == "aliased_import":
                         d_name = child.child_by_field_name("name")
                         d_alias = child.child_by_field_name("alias")
                         orig = (
-                            d_name.text.decode("utf-8")
+                            self._text(d_name, code_bytes)
                             if d_name
-                            else child.children[0].text.decode("utf-8")
+                            else self._text(child.children[0], code_bytes)
                         )
                         al = (
-                            d_alias.text.decode("utf-8")
+                            self._text(d_alias, code_bytes)
                             if d_alias
-                            else child.children[-1].text.decode("utf-8")
+                            else self._text(child.children[-1], code_bytes)
                         )
                         names.append(orig)
                         aliases[orig] = al
@@ -452,7 +486,7 @@ class ASTAnalyzer:
         decorators: list[str] = []
         for child in decorated_node.children:
             if child.type == "decorator":
-                text = child.text.decode("utf-8", errors="replace").lstrip("@").strip()
+                text = self._text(child, code_bytes).lstrip("@").strip()
                 decorators.append(text)
         return decorators
 
@@ -467,6 +501,7 @@ class ASTAnalyzer:
         self,
         node: Node,
         code_bytes: bytes,
+        line_starts: list[int],
         is_method: bool = False,
         decorators: list[str] | None = None,
     ) -> FunctionSymbol:
@@ -475,16 +510,16 @@ class ASTAnalyzer:
         parameters: list[ParameterSymbol] = []
         return_type: str | None = None
         is_async = any(c.type == "async" for c in node.children)
-        raw_code = node.text.decode("utf-8", errors="replace")
+        raw_code = self._text(node, code_bytes)
 
         # Extract name, parameters, return type
         for child in node.children:
             if child.type == "identifier":
-                name = child.text.decode("utf-8")
+                name = self._text(child, code_bytes)
             elif child.type == "parameters":
                 parameters = self._extract_parameters(child, code_bytes)
             elif child.type == "type":
-                return_type = child.text.decode("utf-8")
+                return_type = self._text(child, code_bytes)
 
         # Extract docstring and check generator / calls from body block
         docstring = None
@@ -504,6 +539,9 @@ class ASTAnalyzer:
             calls = self._extract_calls_from_node(block_node, code_bytes)
             is_generator = self._check_is_generator(block_node)
 
+        start_line = self._get_line(node.start_byte, line_starts)
+        end_line = self._get_line(node.end_byte, line_starts)
+
         return FunctionSymbol(
             name=name,
             parameters=parameters,
@@ -514,8 +552,8 @@ class ASTAnalyzer:
             is_method=is_method,
             is_generator=is_generator,
             calls=calls,
-            start_line=node.start_point.row + 1,
-            end_line=node.end_point.row + 1,
+            start_line=start_line,
+            end_line=end_line,
             raw_code=raw_code,
         )
 
@@ -536,7 +574,7 @@ class ASTAnalyzer:
                 continue
 
             if child.type == "identifier":
-                params.append(ParameterSymbol(name=child.text.decode("utf-8")))
+                params.append(ParameterSymbol(name=self._text(child, code_bytes)))
 
             elif child.type == "typed_parameter":
                 # Form: identifier : type  OR  *args : type  OR  **kwargs : type
@@ -544,7 +582,7 @@ class ASTAnalyzer:
                 type_node = child.child_by_field_name("type") or (
                     child.children[2] if len(child.children) >= 3 else None
                 )
-                raw_name = id_node.text.decode("utf-8")
+                raw_name = self._text(id_node, code_bytes)
                 is_args = False
                 is_kwargs = False
                 if id_node.type == "list_splat_pattern" or (
@@ -558,7 +596,7 @@ class ASTAnalyzer:
                     is_kwargs = True
                     raw_name = raw_name.lstrip("*")
 
-                p_type = type_node.text.decode("utf-8") if type_node else None
+                p_type = self._text(type_node, code_bytes) if type_node else None
                 params.append(
                     ParameterSymbol(
                         name=raw_name,
@@ -574,8 +612,8 @@ class ASTAnalyzer:
                 val_node = child.child_by_field_name("value") or (
                     child.children[2] if len(child.children) >= 3 else None
                 )
-                p_name = id_node.text.decode("utf-8")
-                p_val = val_node.text.decode("utf-8") if val_node else None
+                p_name = self._text(id_node, code_bytes)
+                p_val = self._text(val_node, code_bytes) if val_node else None
                 params.append(ParameterSymbol(name=p_name, default_value=p_val))
 
             elif child.type == "typed_default_parameter":
@@ -583,9 +621,9 @@ class ASTAnalyzer:
                 id_node = child.child_by_field_name("name") or child.children[0]
                 type_node = child.child_by_field_name("type")
                 val_node = child.child_by_field_name("value")
-                p_name = id_node.text.decode("utf-8")
-                p_type = type_node.text.decode("utf-8") if type_node else None
-                p_val = val_node.text.decode("utf-8") if val_node else None
+                p_name = self._text(id_node, code_bytes)
+                p_type = self._text(type_node, code_bytes) if type_node else None
+                p_val = self._text(val_node, code_bytes) if val_node else None
                 params.append(
                     ParameterSymbol(
                         name=p_name, type_annotation=p_type, default_value=p_val
@@ -598,9 +636,9 @@ class ASTAnalyzer:
                     (c for c in child.children if c.type == "identifier"), None
                 )
                 p_name = (
-                    id_node.text.decode("utf-8")
+                    self._text(id_node, code_bytes)
                     if id_node
-                    else child.text.decode("utf-8").lstrip("*")
+                    else self._text(child, code_bytes).lstrip("*")
                 )
                 params.append(ParameterSymbol(name=p_name, is_args=True))
 
@@ -610,9 +648,9 @@ class ASTAnalyzer:
                     (c for c in child.children if c.type == "identifier"), None
                 )
                 p_name = (
-                    id_node.text.decode("utf-8")
+                    self._text(id_node, code_bytes)
                     if id_node
-                    else child.text.decode("utf-8").lstrip("*")
+                    else self._text(child, code_bytes).lstrip("*")
                 )
                 params.append(ParameterSymbol(name=p_name, is_kwargs=True))
 
@@ -622,6 +660,7 @@ class ASTAnalyzer:
         self,
         node: Node,
         code_bytes: bytes,
+        line_starts: list[int],
         decorators: list[str] | None = None,
     ) -> ClassSymbol:
         """Extract a ClassSymbol from a class_definition node."""
@@ -629,15 +668,15 @@ class ASTAnalyzer:
         base_classes: list[str] = []
         methods: list[FunctionSymbol] = []
         attributes: list[str] = []
-        raw_code = node.text.decode("utf-8", errors="replace")
+        raw_code = self._text(node, code_bytes)
 
         for child in node.children:
             if child.type == "identifier":
-                name = child.text.decode("utf-8")
+                name = self._text(child, code_bytes)
             elif child.type == "argument_list":
                 for arg in child.children:
                     if arg.type not in ("(", ")", ","):
-                        base_classes.append(arg.text.decode("utf-8"))
+                        base_classes.append(self._text(arg, code_bytes))
 
         block_node = node.child_by_field_name("body")
         if block_node is None:
@@ -653,7 +692,7 @@ class ASTAnalyzer:
             for child in block_node.children:
                 if child.type == "function_definition":
                     methods.append(
-                        self._extract_function(child, code_bytes, is_method=True)
+                        self._extract_function(child, code_bytes, line_starts, is_method=True)
                     )
                 elif child.type == "decorated_definition":
                     inner = self._find_decorated_target(child)
@@ -661,7 +700,7 @@ class ASTAnalyzer:
                         m_decs = self._extract_decorators(child, code_bytes)
                         methods.append(
                             self._extract_function(
-                                inner, code_bytes, is_method=True, decorators=m_decs
+                                inner, code_bytes, line_starts, is_method=True, decorators=m_decs
                             )
                         )
                 elif child.type == "expression_statement":
@@ -670,7 +709,10 @@ class ASTAnalyzer:
                         if sub.type == "assignment":
                             lhs = sub.child_by_field_name("left") or sub.children[0]
                             if lhs is not None:
-                                attributes.append(lhs.text.decode("utf-8"))
+                                attributes.append(self._text(lhs, code_bytes))
+
+        start_line = self._get_line(node.start_byte, line_starts)
+        end_line = self._get_line(node.end_byte, line_starts)
 
         return ClassSymbol(
             name=name,
@@ -679,42 +721,41 @@ class ASTAnalyzer:
             decorators=decorators or [],
             methods=methods,
             attributes=attributes,
-            start_line=node.start_point.row + 1,
-            end_line=node.end_point.row + 1,
+            start_line=start_line,
+            end_line=end_line,
             raw_code=raw_code,
         )
 
     def _extract_calls_from_node(self, node: Node, code_bytes: bytes) -> list[str]:
         """Collect all unique function or method call expressions within an AST subtree."""
         calls: set[str] = set()
+        stack = [node]
 
-        def _walk(cur: Node):
+        while stack:
+            cur = stack.pop()
             if cur.type == "call":
-                callee = cur.child_by_field_name("function") or cur.children[0]
+                callee = cur.child_by_field_name("function") or (
+                    cur.children[0] if cur.children else None
+                )
                 if callee is not None:
-                    calls.add(callee.text.decode("utf-8", errors="replace"))
+                    calls.add(self._text(callee, code_bytes).strip())
             for child in cur.children:
-                _walk(child)
+                stack.append(child)
 
-        _walk(node)
         return sorted(calls)
 
     def _check_is_generator(self, node: Node) -> bool:
         """Check if an AST block contains yield or yield from statements."""
-        has_yield = False
+        stack = [node]
 
-        def _walk(cur: Node):
-            nonlocal has_yield
-            if has_yield:
-                return
+        while stack:
+            cur = stack.pop()
             if cur.type in ("yield", "yield_expression"):
-                has_yield = True
-                return
+                return True
             for child in cur.children:
-                _walk(child)
+                stack.append(child)
 
-        _walk(node)
-        return has_yield
+        return False
 
     # -------------------------------------------------------------------------
     # Diff Helpers

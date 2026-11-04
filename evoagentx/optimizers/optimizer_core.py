@@ -39,16 +39,16 @@ class PromptRegistry:
     def names(self) -> List[str]:
         return list(self.fields.keys())
 
-    # -- 新增 API ----------------------------------------------
+    # -- New API ----------------------------------------------
     def register_path(self, root: Any, path: str, *, name: str|None=None):
-        """用类似 'encoder.layers[3].dropout_p' 的字符串一次性注册。"""
-        key = name or path.split(".")[-1]          # 建议让用户自起更短 alias
+        """Register path in one step using strings like 'encoder.layers[3].dropout_p'."""
+        key = name or path.split(".")[-1]          # Allow user to specify shorter alias
         parent, leaf = self._walk(root, path)
 
-        def getter():                       # 读
+        def getter():                       # Read
             return parent[leaf] if isinstance(parent, (list, dict)) else getattr(parent, leaf)
 
-        def setter(v):                      # 写
+        def setter(v):                      # Write
             if isinstance(parent, (list, dict)):
                 parent[leaf] = v
             else:
@@ -75,7 +75,7 @@ class PromptRegistry:
             else:
                 cur = getattr(cur, part)
 
-        # 最后一个叶子属性
+        # Final leaf property
         leaf = parts[-1]
         m = _INDEX_RE.match(leaf)
         if m:
@@ -99,9 +99,9 @@ class CodeBlock:
     Parameters
     ----------
     name : str
-        逻辑名（日志、调试友好）
+        Logical name (logging and debug friendly)
     func : Callable[[dict], Any]
-        普通同步函数，输入 cfg 字典
+        Standard synchronous function, taking cfg dict as input
     """
 
     def __init__(self, name: str, func: Callable[[Dict[str, Any]], Any]):
@@ -109,7 +109,7 @@ class CodeBlock:
         self._func = func
 
     def run(self, cfg: Dict[str, Any]) -> Any:
-        """同步执行封装的函数。"""
+        """Synchronously execute wrapped function."""
         return self._func(cfg)
 
     def __call__(self, cfg: Dict[str, Any]) -> Any:
@@ -217,7 +217,7 @@ def bind_cfg(obj: Any, cfg: Dict[str, Any]) -> None:
 # Demo
 # ───────────────────── ───────────────────── ──────────────────── #
 # ───────────────────── ───────────────────── ──────────────────── #
-# ───────────────────── Demo: 业务对象 & 工作流 ──────────────────── #
+# ───────────────────── Demo: Workflow & Sampler ──────────────────── #
 # ─────────────────────── Demo: Workflow & Sampler ─────────────────────── #
 @dataclass
 class Sampler:
@@ -241,7 +241,7 @@ class Workflow:
         return {"prompt": prompt, "score": random.uniform(0, 1)}
 
 
-# ─────────────────────── Optimizer 实现 ─────────────────────── #
+# ─────────────────────── Optimizer Implementation ─────────────────────── #
 class RandomSearchOptimizer(BaseCodeBlockOptimizer):
     def sample_cfg(self) -> Dict[str, Any]:
         return {
@@ -281,7 +281,7 @@ class GreedyLoggerOptimizer(BaseCodeBlockOptimizer):
 
 
 
-# ─────────────────────── 实验入口 ─────────────────────── #
+# ─────────────────────── Experiment Entrypoint ─────────────────────── #
 def main():
     flow = Workflow()
 

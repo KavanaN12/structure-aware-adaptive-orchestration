@@ -1,19 +1,21 @@
-# 基准测试和评估教程
+# Benchmark and Evaluation Tutorial
 
-本教程将指导你使用 EvoAgentX 设置和运行基准测试评估。我们将使用 HotpotQA 数据集作为示例，演示如何设置和运行评估过程。
+This tutorial will guide you through the process of setting up and running benchmark evaluations using EvoAgentX. We'll use the HotpotQA dataset as an example to demonstrate how to set up and run the evaluation process.
 
-## 1. 概述
 
-EvoAgentX 提供了一个灵活且模块化的评估框架，使你能够：
+## 1. Overview
 
-- 加载和使用预定义的基准数据集
-- 自定义数据加载、处理和后期处理逻辑
-- 评估多代理工作流的性能
-- 并行处理多个评估任务
+EvoAgentX provides a flexible and modular evaluation framework that enables you to:
 
-## 2. 设置基准测试
+- Load and use predefined benchmark datasets
+- Customize data loading, processing, and post-processing logic
+- Evaluate the performance of your multi-agent workflows
+- Process multiple evaluation tasks in parallel
 
-首先，你需要导入相关模块并设置评估过程中代理将使用的语言模型（LLM）。
+## 2. Setting Up the Benchmark
+
+To get started, you need to import the relevant modules and set up the language model (LLM) that your agent will use during evaluation.
+
 
 ```python
 from evoagentx.config import Config
@@ -24,8 +26,8 @@ from evoagentx.evaluators import Evaluator
 from evoagentx.core.callbacks import suppress_logger_info
 ```
 
-### 配置 LLM 模型
-你需要一个有效的 OpenAI API 密钥来初始化 LLM。建议将 API 密钥保存在 `.env` 文件中，并使用 `load_dotenv` 函数加载它：
+### Configure the LLM Model 
+You'll need a valid OpenAI API key to initialize the LLM. It is recommended to save your API key in the `.env` file and load it using the `load_dotenv` function: 
 ```python 
 import os 
 from dotenv import load_dotenv
@@ -35,29 +37,30 @@ llm_config = OpenAILLMConfig(model="gpt-4o-mini", openai_key=OPENAI_API_KEY)
 llm = OpenAILLM(config=llm_config)
 ```
 
-## 3. 初始化基准测试
-EvoAgentX 包含多个预定义的基准测试，用于问答、数学和编码等任务。有关现有基准测试的更多详细信息，请参阅 [Benchmark README](https://github.com/EvoAgentX/EvoAgentX/blob/main/evoagentx/benchmark/README.md)。你还可以通过扩展基础 `Benchmark` 接口来定义自己的基准测试类，我们在 [自定义基准测试](#custom-benchmark) 部分提供了一个示例。
+## 3. Initialize the Benchmark 
+EvoAgentX includes several predefined benchmarks for tasks like Question Answering, Math, and Coding. Please refer to the [Benchmark README](https://github.com/EvoAgentX/EvoAgentX/blob/main/evoagentx/benchmark/README.md) for more details about existing benchmarks. You can also define your own benchmark class by extending the base `Benchmark` interface, and we provide an example in the [Custom Benchmark](#custom-benchmark) section.
 
-在这个示例中，我们将使用 `HotpotQA` 基准测试。
+In this example, we will use the `HotpotQA` benchmark. 
 ```python 
 benchmark = HotPotQA(mode="dev")
 ```
-其中 `mode` 参数决定加载数据集的哪个部分。选项包括：
+where `mode` parameter determines which split of the dataset is loaded. Options include:
 
-* `"train"`：训练数据
-* `"dev"`：开发/验证数据
-* `"test"`：测试数据
-* `"all"`（默认）：加载整个数据集
+* `"train"`: Training data
+* `"dev"`: Development/validation data
+* `"test"`: Test data
+* `"all"` (default): Loads the entire dataset
 
-数据将自动下载到默认缓存文件夹，但你可以通过指定 `path` 参数来更改此位置。
+The data will be automatically downloaded to a default cache folder, but you can change this location by specifying the `path` parameter.
 
-## 4. 运行评估
-一旦你准备好了基准测试和 LLM，下一步就是定义你的代理工作流和评估逻辑。EvoAgentX 支持完全自定义基准测试示例的处理方式和输出的解释方式。
 
-以下是如何使用 `HotpotQA` 基准测试和 QA 工作流运行评估。
+## 4. Running the Evaluation 
+Once you have your benchmark and LLM ready, the next step is to define your agent workflow and evaluation logic. EvoAgentX supports full customization of how benchmark examples are processed and how outputs are interpreted.
 
-### 步骤 1：定义代理工作流
-你可以使用预定义的工作流之一或实现自己的工作流。在这个示例中，我们使用为问答设计的 [`QAActionGraph`](https://github.com/EvoAgentX/EvoAgentX/blob/main/evoagentx/workflow/action_graph.py#L99)，它简单地使用自一致性来生成最终答案：
+Here's how to run an evaluation using the `HotpotQA` benchmark and a QA workflow.
+
+### Step 1: Define the Agent Workflow 
+You can use one of the predefined workflows or implement your own. In this example, we use the [`QAActionGraph`](https://github.com/EvoAgentX/EvoAgentX/blob/main/evoagentx/workflow/action_graph.py#L99) designed for question answering, which simply use self-consistency to generate the final answer:
 
 ```python
 workflow = QAActionGraph(
@@ -66,27 +69,27 @@ workflow = QAActionGraph(
 )
 ``` 
 
-### 步骤 2：自定义数据预处理和后处理
+### Step 2: Customize Data Preprocessing and Post-processing 
 
-评估的下一个关键方面是正确地在基准测试、工作流和评估指标之间转换数据。
+The next key aspect of evaluation is properly transforming data between your benchmark, workflow, and evaluation metrics.
 
-### 为什么需要预处理和后处理
+### Why Preprocessing and Postprocessing Are Needed
 
-在 EvoAgentX 中，**预处理**和**后处理**是确保基准测试数据、工作流和评估逻辑之间顺畅交互的重要步骤：
+In EvoAgentX, **preprocessing** and **postprocessing** are essential steps to ensure smooth interaction between benchmark data, workflows, and evaluation logic:
 
-- **预处理（`collate_func`）**：  
+- **Preprocessing (`collate_func`)**:  
 
-    来自 HotpotQA 等基准测试的原始示例通常包含结构化字段，如问题、答案和上下文。但是，你的代理工作流通常期望一个单一的提示字符串或其他结构化输入。`collate_func` 用于将每个原始示例转换为你的（自定义）工作流可以使用的格式。
+    The raw examples from a benchmark like HotpotQA typically consist of structured fields such as questions, answer, and context. However, your agent workflow usually expects a single prompt string or other structured input. The `collate_func` is used to convert each raw example into a format that can be consumed by your (custom) workflow.
 
-- **后处理（`output_postprocess_func`）**：
+- **Postprocessing (`output_postprocess_func`)**:
 
-    工作流输出可能包括推理步骤或超出最终答案的额外格式。由于 `Evaluator` 内部调用基准测试的 `evaluate` 方法来计算指标（例如，精确匹配或 F1），通常需要以干净的格式提取最终答案。`output_postprocess_func` 处理这一点，确保输出适合评估。
+    The workflow output might include reasoning steps or additional formatting beyond just the final answer. Since the `Evaluator` internally calls the benchmark's `evaluate` method to compute metrics (e.g., exact match or F1), it's often necessary to extract the final answer in a clean format. The `output_postprocess_func` handles this and ensures the output is in the right form for evaluation.
 
-简而言之，**预处理为工作流准备基准测试示例**，而**后处理为评估准备工作流输出**。
+In short, **preprocessing prepares benchmark examples for the workflow**, while **postprocessing prepares workflow outputs for evaluation**.
 
-在以下示例中，我们定义了一个 `collate_func` 来将原始示例格式化为工作流的提示，以及一个 `output_postprocess_func` 来从工作流输出中提取最终答案。
+In the following example, we define a `collate_func` to format the raw examples into a prompt for the workflow, and a `output_postprocess_func` to extract the final answer from the workflow output.
 
-可以使用 `collate_func` 格式化基准测试中的每个示例，它将原始示例转换为代理的提示或结构化输入。
+Each example in the benchmark can be formatted using a `collate_func`, which transforms raw examples into a prompt or structured input for the agent.
 
 ```python
 def collate_func(example: dict) -> dict:
@@ -108,7 +111,7 @@ def collate_func(example: dict) -> dict:
     return {"problem": problem}
 ```
 
-在代理生成输出后，你可以定义如何使用 `output_postprocess_func` 提取最终答案。
+After the agent generates an output, you can define how to extract the final answer using `output_postprocess_func`. 
 ```python
 def output_postprocess_func(output: dict) -> dict:
     """
@@ -121,8 +124,8 @@ def output_postprocess_func(output: dict) -> dict:
     return output["answer"]
 ```
 
-### 步骤 3：初始化评估器
-评估器将所有内容联系在一起——它在基准测试上运行工作流并计算性能指标。
+### Step 3: Initialize the Evaluator 
+The Evaluator ties everything together — it runs the workflow over the benchmark and calculates performance metrics.
 
 ```python
 evaluator = Evaluator(
@@ -133,10 +136,10 @@ evaluator = Evaluator(
     num_workers=3 
 )
 ``` 
-如果 `num_workers` 大于 1，评估将在多个线程上并行进行。
+If `num_workers` is greater than 1, the evaluation will be parallelized across multiple threads.  
 
-### 步骤 4：运行评估
-现在，你可以通过向评估器提供工作流和基准测试来运行评估：
+### Step 4: Run the Evaluation 
+You can now run the evaluation by providing the workflow and benchmark to the evaluator:
 
 ```python
 with suppress_logger_info():
@@ -149,33 +152,30 @@ with suppress_logger_info():
     
 print("Evaluation metrics: ", results)
 ```
-其中 `suppress_logger_info` 用于抑制日志信息。
+where `suppress_logger_info` is used to suppress the logger info.
 
-有关完整示例，请参考 [基准测试和评估示例](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/benchmark_and_evaluation.py)。
+Please refer to the [benchmark and evaluation example](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/benchmark_and_evaluation.py) for a complete example.
 
 
-## 自定义基准测试
+## Custom Benchmark 
 
-要定义自定义基准测试，你需要扩展 `Benchmark` 类并实现以下方法：
+To define a custom benchmark, you need to extend the `Benchmark` class and implement the following methods:
 
-- `_load_data(self)`： 
+- `_load_data(self)`: 
     
-    加载基准测试数据，并设置 `self._train_data`、`self._dev_data` 和 `self._test_data` 属性。
+    Load the benchmark data, and set the `self._train_data`, `self._dev_data` and `self._test_data` attributes.
 
-- `_get_id(self, example: Any) -> Any`： 
 
-    返回示例的唯一标识符。
+- `_get_id(self, example: Any) -> Any`: 
 
-- `_get_label(self, example: Any) -> Any`：
+    Return the unique identifier of an example.
 
-    返回与给定示例关联的标签或真实值。
+- `_get_label(self, example: Any) -> Any`:
 
-    这用于在评估期间将预测与正确答案进行比较。输出将直接传递给 `evaluate` 方法。
+    Return the label or ground truth associated with a given example.
 
-- `evaluate(self, prediction: Any, label: Any) -> dict`： 
+    This is used to compare predictions against the correct answer during evaluation. The output will be directly passed to the `evaluate` method. 
 
-    基于预测和真实标签（从 `_get_label` 获取）计算单个示例的评估指标。
-    此方法应返回指标名称和值的字典。
 
 - `evaluate(self, prediction: Any, label: Any) -> dict`: 
 

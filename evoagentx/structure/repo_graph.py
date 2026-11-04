@@ -4,6 +4,7 @@ Builds a multi-file directed dependency graph representing modules, classes,
 functions, and methods, linked by imports, inheritance, calls, and containment.
 """
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -75,10 +76,11 @@ class RepoGraph:
 
         # Pass 1: Discover and parse all Python files
         py_files: list[Path] = []
-        for p in self.root_path.rglob("*.py"):
-            parts = set(p.relative_to(self.root_path).parts)
-            if not parts.intersection(default_excludes):
-                py_files.append(p)
+        for root, dirs, files in os.walk(self.root_path):
+            dirs[:] = [d for d in dirs if d not in default_excludes and not d.startswith(".")]
+            for f in files:
+                if f.endswith(".py"):
+                    py_files.append(Path(root) / f)
 
         for file_path in py_files:
             rel_path = file_path.relative_to(self.root_path)

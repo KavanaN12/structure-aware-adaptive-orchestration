@@ -161,7 +161,7 @@ class GraphUtils:
         with open(graph_file, "r", encoding="utf-8") as file:
             graph_content = file.read()
 
-        # 在graph_content中找到import语句
+        # Find import statements in graph_content
         pattern = r'import .*?\.prompt as prompt_custom' 
         replacement = f'import {import_path}.prompt as prompt_custom'
         new_content = re.sub(pattern, replacement, graph_content)

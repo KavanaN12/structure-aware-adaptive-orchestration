@@ -16,7 +16,7 @@ The main orchestrator class that inherits from `ActionGraph` and manages the ent
 ```python
 class MultiAgentDebateActionGraph(ActionGraph):
     name: str = "MultiAgentDebate"
-    description: str = "多智能体辩论工作流框架"
+    description: str = "Multi-agent debate workflow framework"
     llm_config: LLMConfig
     debater_agents: Optional[List[CustomizeAgent]]
     judge_agent: Optional[CustomizeAgent]
@@ -29,9 +29,9 @@ Structured output format for individual debater responses:
 
 ```python
 class DebateAgentOutput(LLMOutputParser):
-    thought: str = Field(default="", description="思考过程")
-    argument: str = Field(default="", description="该轮次给出的论据/反驳")
-    answer: Optional[str] = Field(default=None, description="该轮次给出的当前答案（可选）")
+    thought: str = Field(default="", description="Thinking process")
+    argument: str = Field(default="", description="Argument/rebuttal provided in this round")
+    answer: Optional[str] = Field(default=None, description="Current answer provided in this round (optional)")
 ```
 
 #### DebateJudgeOutput
@@ -39,9 +39,9 @@ Structured output format for judge decisions:
 
 ```python
 class DebateJudgeOutput(LLMOutputParser):
-    rationale: str = Field(default="", description="评审理由")
-    winning_agent_id: int = Field(default=0, description="优胜辩手ID（从0开始）")
-    final_answer: str = Field(default="", description="最终答案")
+    rationale: str = Field(default="", description="Judge rationale")
+    winning_agent_id: int = Field(default=0, description="Winning agent ID (0-indexed)")
+    final_answer: str = Field(default="", description="Final answer")
 ```
 
 ## Key Features

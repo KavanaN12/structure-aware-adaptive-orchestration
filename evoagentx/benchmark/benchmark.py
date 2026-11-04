@@ -35,7 +35,7 @@ class Benchmark(ABC):
         self.mode = mode
         self.kwargs = kwargs
 
-        # 用于存储不同数据集的内部变量
+        # Internal variable for storing different datasets
         self._train_data: Optional[List[dict]] = None
         self._dev_data: Optional[List[dict]] = None
         self._test_data: Optional[List[dict]] = None

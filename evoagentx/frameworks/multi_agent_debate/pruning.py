@@ -44,10 +44,10 @@ def _js_divergence(p: Dict[str, float], q: Dict[str, float]) -> float:
 
 
 class PruningPipeline:
-    """可插拔剪枝流水线：质量剪枝(QP) → 多样性剪枝(DP) → 误解反驳(MR)。
+    """Pluggable pruning pipeline: Quality Pruning (QP) -> Diversity Pruning (DP) -> Misunderstanding Rebuttal (MR).
 
-    候选输入格式：List[{"agent_id": int, "text": str}]
-    输出保留相同结构，并在条目中填充可选指标：qp_score、dup_removed 等。
+    Candidate input format: List[{"agent_id": int, "text": str}]
+    Output preserves identical structure, populating optional metrics in items: qp_score, dup_removed, etc.
     """
 
     def __init__(
@@ -70,12 +70,12 @@ class PruningPipeline:
         self.dp_similarity_threshold = dp_similarity_threshold
         self.dp_max_candidates = dp_max_candidates
         self.mr_llm_config = mr_llm_config
-        # 最少保留条数（基于参与人数由上层计算传入）。若为 None，则不强制最小保留。
+        # Minimum retention count (computed upstream based on participant count). If None, min retention is not enforced.
         self.min_keep_count = min_keep_count
 
-    # -------------------- QP: 质量剪枝 --------------------
+    # -------------------- QP: Quality Pruning --------------------
     def _qp_score(self, problem: str, text: str) -> float:
-        # 简易相关性评分：基于词袋余弦
+        # Simple relevance score: bag-of-words cosine similarity
         qv = _tf_vector(_tokenize(problem))
         tv = _tf_vector(_tokenize(text))
         return _cosine_sim(qv, tv)
@@ -93,11 +93,11 @@ class PruningPipeline:
         if self.qp_top_k is not None and self.qp_top_k > 0:
             scored = scored[: self.qp_top_k]
         kept = [c for s, c in scored if s >= self.qp_threshold]
-        # 至少保留一个；若配置了最少保留，补齐到该数量
+        # Retain at least one; if min_keep_count configured, pad up to that count
         if not kept:
             kept = [scored[0][1]]
         if self.min_keep_count and len(kept) < self.min_keep_count:
-            # 依据分数从高到低补齐
+            # Pad in descending order of score
             existing_ids = set(id(obj) for obj in kept)
             for _, c in scored:
                 if id(c) not in existing_ids:
@@ -106,7 +106,7 @@ class PruningPipeline:
                     break
         return kept
 
-    # -------------------- DP: 多样性剪枝 --------------------
+    # -------------------- DP: Diversity Pruning --------------------
     def _diversity_prune(self, candidates: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if not self.enable_dp or len(candidates) <= 1:
             return candidates
@@ -124,9 +124,9 @@ class PruningPipeline:
             if self.dp_max_candidates and len(kept) >= self.dp_max_candidates:
                 break
         pruned = [candidates[i] for i in kept]
-        # 若设置了最少保留，尝试补齐（优先根据 qp_score 从高到低补）
+        # If min_keep_count configured, attempt padding (prioritizing qp_score descending)
         if self.min_keep_count and len(pruned) < self.min_keep_count:
-            # 构造按 qp_score 的全局顺序
+            # Construct global ordering by qp_score
             ranked = sorted(
                 range(len(candidates)),
                 key=lambda idx: float(candidates[idx].get("qp_score") or 0.0),
@@ -142,7 +142,7 @@ class PruningPipeline:
                     break
         return pruned
 
-    # -------------------- MR: 误解反驳 --------------------
+    # -------------------- MR: Misunderstanding Rebuttal --------------------
     def _build_critic(self) -> Optional[CustomizeAgent]:
         if not self.mr_llm_config:
             return None
@@ -192,7 +192,7 @@ Return XML:
         concat = "\n\n".join(f"#{c.get('agent_id')}: {c.get('text','').strip()}" for c in candidates)
         msg = critic(inputs={"problem": problem, "candidates_text": concat})
         st = msg.content.get_structured_data()
-        # 将批判结果附加到候选（不改变原文），并返回一个建议的最终答案
+        # Attach critique result to candidates (without altering original text) and return suggested final answer
         for c in candidates:
             c["mr_issues"] = st.get("issues", "")
             c["mr_rebuttal"] = st.get("rebuttal", "")
@@ -205,7 +205,7 @@ Return XML:
 
     # -------------------- Pipeline entry --------------------
     def apply(self, problem: str, candidates: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """返回 {"candidates": pruned, "mr_suggested": optional}。"""
+        """Return {"candidates": pruned, "mr_suggested": optional}."""
         step1 = self._quality_prune(problem, candidates)
         step2 = self._diversity_prune(step1)
         step3, suggested = self._misunderstanding_rebuttal(problem, step2)

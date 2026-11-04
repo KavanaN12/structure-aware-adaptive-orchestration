@@ -1,108 +1,108 @@
-# RAGEngine 模块文档
+# RAGEngine Module Documentation
 
-## 概述
+## Overview
 
-`RAGEngine` 模块是检索增强生成（RAG）系统的核心组件，设计用于管理文档的索引、存储和检索，以实现高效的信息访问。基于 LlamaIndex 构建，它与多种存储后端（如 SQLite、FAISS、Neo4j）集成，并支持多种索引类型（如向量索引、图索引）。该模块是长期记忆管理框架的一部分，适用于需要高效处理和查询大型数据集的代理系统。
+The `RAGEngine` module is the core component of the Retrieval-Augmented Generation (RAG) system, designed to manage document indexing, storage, and retrieval for efficient information access. Built on top of LlamaIndex, it integrates with various storage backends (e.g., SQLite, FAISS, Neo4j) and supports multiple index types (e.g., vector, graph). This module is part of a long-term memory management framework, enabling agents to process and query large datasets effectively.
 
-### 用途
-`RAGEngine` 提供以下核心功能：
-- **文档处理**：从多种格式（如 PDF、文本）加载并分块文档。
-- **索引管理**：创建和管理索引以支持高效检索。
-- **检索功能**：支持基于元数据过滤和相似性搜索的查询。
-- **存储管理**：将索引持久化到文件或数据库以实现可扩展性。
+### Purpose
+The `RAGEngine` serves as the central interface for:
+- **Document Processing**: Loading and chunking documents from various formats (e.g., PDF, text).
+- **Indexing**: Creating and managing indices for efficient retrieval.
+- **Retrieval**: Querying indexed data with support for metadata filtering and similarity-based search.
+- **Storage Management**: Persisting indices to files or databases for scalability.
 
-它设计为与 `StorageHandler` 和 `MemoryManager` 组件集成，适用于需要上下文知识检索的代理系统。
+It is designed to integrate with `StorageHandler` and `MemoryManager` components, making it suitable for agent systems requiring contextual knowledge retrieval.
 
-### 主要特性
-- **灵活的文档加载**：支持从目录加载文件，提供可定制的过滤选项（如文件后缀、排除列表）。
-- **分块与嵌入**：自动将文档分块，并使用可配置的模型（如 OpenAI 的 `text-embedding-ada-002`）生成嵌入。
-- **多索引支持**：支持多种索引类型（向量、图）以满足不同检索需求。
-- **高级检索**：支持元数据过滤、相似性阈值和基于关键字的查询，采用异步和多线程检索。
-- **存储集成**：与 SQLite（用于元数据）、FAISS（用于向量嵌入）和 Neo4j（用于实体关系）无缝集成。
-- **持久化**：支持将索引保存到文件或数据库，确保数据持久性。
-- **错误处理**：提供健壮的日志记录和异常处理，确保操作可靠性。
+### Key Features
+- **Flexible Document Loading**: Supports loading files from directories with customizable filters (e.g., file suffixes, exclusion lists).
+- **Chunking and Embedding**: Automatically chunks documents and generates embeddings using configurable models (e.g., OpenAI’s `text-embedding-ada-002`).
+- **Multi-Index Support**: Handles different index types (vector, graph) for diverse retrieval needs.
+- **Advanced Retrieval**: Supports metadata filters, similarity cutoffs, and keyword-based queries, with asynchronous and multi-threaded retrieval.
+- **Storage Integration**: Seamlessly integrates with SQLite for metadata, vector stores like FAISS for embeddings and graph stores like neo4j for relations of the entity.
+- **Persistence**: Saves and loads indices to/from files or databases, ensuring data durability.
+- **Error Handling**: Robust logging and exception handling for reliable operation.
 
-## RAG 流程概述
+## RAG Pipeline Overview
 
-`RAGEngine` 的 RAG 流程包括四个主要阶段，确保信息的高效处理和检索：
+The RAG pipeline in `RAGEngine` consists of four main stages, ensuring efficient processing and retrieval of information:
 
-1. **文档读取**：使用 `LLamaIndexReader` 从指定文件路径或目录加载文档。支持处理多种文件格式（如 PDF、文本、Markdown），并提供可配置选项，如递归目录读取、文件后缀过滤和自定义元数据提取。
-2. **分块**：使用指定的分块策略（如简单分块、语义分块、层次分块）将文档分割成较小的片段，确保嵌入和检索的文本段可管理。
-3. **向量索引构建**：使用嵌入模型（如 OpenAI、ollama 或 Hugging Face）为分块生成嵌入，并构建索引（如向量索引或图索引）以实现高效存储和检索。索引存储在 FAISS、Neo4j 或 SQLite 等后端中。
-4. **检索**：使用检索器（如向量检索器或图检索器）处理查询，应用预处理（如 HyDE 查询转换），检索相关分块，并对结果进行后处理（如重新排序或元数据过滤）。
+1. **Document Reading**: Loads documents from specified file paths or directories using `LLamaIndexReader`. Files (e.g., PDF, text, Markdown) are processed with configurable options like recursive directory reading, file suffix filtering, and custom metadata extraction.
+2. **Chunking**: Splits documents into smaller chunks using a specified chunking strategy (e.g., simple, semantic, hierarchical). This ensures manageable text segments for embedding and retrieval.
+3. **Vector Index Construction**: Generates embeddings for chunks using an embedding model (e.g., OpenAI, ollama or Hugging Face) and builds indices (e.g., vector/graph index) for efficient storage and retrieval. Indices are stored in a backend like FAISS, Neo4j and SQLite.
+4. **Retrieval**: Processes queries using a retriever (e.g., vector or graph retriever), applies preprocessing (e.g., HyDE query transform), retrieves relevant chunks, and post-processes results (e.g., reranking or filtering by metadata).
 
 <p align="center">
   <img src="../assets/rag_pipeline.png">
 </p>
 
-## 配置详情
+## Configuration Details
 
-`RAGEngine` 依赖 `RAGConfig` 对象，该对象封装了 RAG 流程各阶段的配置。以下是详细的配置及其参数说明。
+The `RAGEngine` relies on a `RAGConfig` object that encapsulates configurations for each stage of the RAG pipeline. Below are the detailed configurations and their parameters.
 
 ### ReaderConfig
-控制文档读取阶段。
+Controls the document reading stage.
 
-| 参数 | 类型 | 默认值 | 描述 |
-|------|------|--------|------|
-| `recursive` | `bool` | `False` | 是否递归读取目录。设置为 `True` 以包含子目录。 |
-| `exclude_hidden` | `bool` | `True` | 排除隐藏文件和目录（例如，以点开头的文件）。 |
-| `num_files_limit` | `Optional[int]` | `None` | 读取文件的最大数量。设置为 `None` 表示无限制。 |
-| `custom_metadata_function` | `Optional[Callable]` | `None` | 从文件中提取元数据的自定义函数，允许用户定义元数据字段。 |
-| `extern_file_extractor` | `Optional[Dict[str, Any]]` | `None` | 特定文件类型（如 PDF、Word）的外部文件提取器。 |
-| `errors` | `str` | `"ignore"` | 错误处理策略：`"ignore"` 跳过无效文件，`"strict"` 抛出异常。 |
-| `encoding` | `str` | `"utf-8"` | 读取文本文件时使用的编码。 |
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `recursive` | `bool` | `False` | Whether to recursively read directories. Set to `True` to include subdirectories. |
+| `exclude_hidden` | `bool` | `True` | Excludes hidden files and directories (e.g., those starting with a dot). |
+| `num_files_limit` | `Optional[int]` | `None` | Maximum number of files to read. Set to `None` for no limit. |
+| `custom_metadata_function` | `Optional[Callable]` | `None` | Custom function to extract metadata from files, allowing user-defined metadata fields. |
+| `extern_file_extractor` | `Optional[Dict[str, Any]]` | `None` | External file extractors for specific file types (e.g., PDF, Word). |
+| `errors` | `str` | `"ignore"` | Error handling strategy: `"ignore"` skips invalid files, `"strict"` raises exceptions. |
+| `encoding` | `str` | `"utf-8"` | File encoding for reading text files. |
 
 ### ChunkerConfig
-配置文档分块阶段。
+Configures the document chunking stage.
 
-| 参数 | 类型 | 默认值 | 描述 |
-|------|------|--------|------|
-| `strategy` | `str` | `"simple"` | 分块策略：`"simple"`、`"semantic"` 或 `"hierarchical"`。决定文档如何分割。 |
-| `chunk_size` | `int` | `1024` | 每个分块的最大字符数。较小的分块提高粒度但增加处理时间。 |
-| `chunk_overlap` | `int` | `20` | 分块之间的重叠字符数，以保持上下文。 |
-| `max_chunks` | `Optional[int]` | `None` | 每个文档的最大分块数。设置为 `None` 表示无限制。 |
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `strategy` | `str` | `"simple"` | Chunking strategy: `"simple"`, `"semantic"`, or `"hierarchical"`. Determines how documents are split. |
+| `chunk_size` | `int` | `1024` | Maximum size of each chunk in characters. Smaller sizes improve granularity but increase processing time. |
+| `chunk_overlap` | `int` | `20` | Number of overlapping characters between chunks to maintain context. |
+| `max_chunks` | `Optional[int]` | `None` | Maximum number of chunks per document. Set to `None` for no limit. |
 
 ### EmbeddingConfig
-管理嵌入生成阶段。
+Manages the embedding generation stage.
 
-| 参数 | 类型 | 默认值 | 描述 |
-|------|------|--------|------|
-| `provider` | `str` | `"openai"` | 嵌入提供者：`"openai"`、`"ollama"` 或 `"huggingface"`。决定嵌入模型的来源。 |
-| `model_name` | `str` | `"text-embedding-ada-002"` | 嵌入模型名称（例如，OpenAI 的 `"text-embedding-ada-002"`）。 |
-| `api_key` | `Optional[str]` | `None` | 嵌入提供者的 API 密钥，某些提供者（如 OpenAI）需要。 |
-| `api_url` | `str` | `"https://api.openai.com/v1"` | 嵌入模型的 API URL，用于自定义端点（例如，OpenAI 使用 `"https://api.openai.com/v1"`，ollama 通常使用 `"http://localhost:11434"`）。 |
-| `dimensions` | `Optional[int]` | `None` | 嵌入模型的维度。必须与向量存储配置匹配。 |
-| `normalize` | `Optional[bool]` | `True` | 是否标准化嵌入（适用于 Hugging Face 模型）。 |
-| `device` | `Optional[str]` | `None` | 嵌入计算的设备（例如，`"cuda"`、`"cpu"`），适用于 Hugging Face 模型。 |
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `provider` | `str` | `"openai"` | Embedding provider: `"openai"`, `ollama`, `"huggingface"`. Determines the source of the embedding model. |
+| `model_name` | `str` | `"text-embedding-ada-002"` | Name of the embedding model (e.g., `"text-embedding-ada-002"` for OpenAI). |
+| `api_key` | `Optional[str]` | `None` | API key for the embedding provider, required for providers like OpenAI. |
+| `api_url` | `str` | `"https://api.openai.com/v1"` | API URL for the embedding model, used for custom endpoints. |
+| `dimensions` | `Optional[int]` | `None` | Dimensions of the embedding model. Must match the vector store configuration. |
+| `normalize` | `Optional[bool]` | `True` | Whether to normalize embeddings (applies to Hugging Face models). |
+| `device` | `Optional[str]` | `None` | Device for embedding computation (e.g., `"cuda"`, `"cpu"`) for Hugging Face models. |
 
 ### IndexConfig
-配置索引阶段。
+Configures the indexing stage.
 
-| 参数 | 类型 | 默认值 | 描述 |
-|------|------|--------|------|
-| `index_type` | `str` | `"vector"` | 索引类型：`"vector"`、`"graph"`、`"summary"` 或 `"tree"`。决定存储和检索数据的结构。 |
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `index_type` | `str` | `"vector"` | Index type: `"vector"`, `"graph"`, `"summary"`, or `"tree"`. Determines the structure for storing and retrieving data. |
 
 ### RetrievalConfig
-控制检索阶段，包括预处理、检索和后处理。
+Controls the retrieval stage, including preprocessing, retrieval, and post-processing.
 
-| 参数 | 类型 | 默认值 | 描述 |
-|------|------|--------|------|
-| `retrieval_type` | `str` | `"vector"` | 检索器类型：`"vector"` 或 `"graph"`。指定检索机制。 |
-| `postprocessor_type` | `str` | `"simple"` | 后处理器类型，用于重新排序或过滤结果（例如，`"simple"`）。 |
-| `top_k` | `int` | `5` | 查询中检索的顶部结果数量。 |
-| `similarity_cutoff` | `Optional[float]` | `0.7` | 检索分块的最小相似度得分，过滤低相关性结果。 |
-| `keyword_filters` | `Optional[List[str]]` | `None` | 用于过滤检索分块的关键字，确保与特定术语的相关性。 |
-| `metadata_filters` | `Optional[Dict[str, Any]]` | `None` | 用于精确检索的元数据过滤器（例如，`{"file_name": "doc.txt"}`）。 |
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `retrivel_type` | `str` | `"vector"` | Retriever type: `"vector"` or `"graph"`. Specifies the retrieval mechanism. |
+| `postprocessor_type` | `str` | `"simple"` | Postprocessor type for reranking or filtering results (e.g., `"simple"`). |
+| `top_k` | `int` | `5` | Number of top results to retrieve in a query. |
+| `similarity_cutoff` | `Optional[float]` | `0.7` | Minimum similarity score for retrieved chunks. Filters out low-relevance results. |
+| `keyword_filters` | `Optional[List[str]]` | `None` | Keywords to filter retrieved chunks, ensuring relevance to specific terms. |
+| `metadata_filters` | `Optional[Dict[str, Any]]` | `None` | Metadata filters to refine retrieval (e.g., `{"file_name": "doc.txt"}`). |
 
-## 使用说明
+## Usage Instructions
 
-### 前置条件
-- 安装依赖：`llama_index`、`pydantic` 以及其他所需库。
-- 配置环境变量（例如，嵌入模型的 `OPENAI_API_KEY`）。参见 [EvoAgentX 安装指南](../installation.md)。
-- 确保 `StorageHandler` 实例已配置适当的存储后端（如 SQLite、FAISS、Neo4j）。
+### Prerequisites
+- Install dependencies: `llama_index`, `pydantic`, and other required libraries.
+- Configure environment variables (e.g., `OPENAI_API_KEY` for embedding models). See [Installation Guide for EvoAgentX](../installation.md).
+- Ensure a `StorageHandler` instance is configured with appropriate storage backends (e.g., SQLite, FAISS, Neo4j).
 
-### 初始化
-使用 `RAGConfig` 和 `StorageHandler` 初始化 `RAGEngine`。
+### Initialization
+Initialize `RAGEngine` with a `RAGConfig` and `StorageHandler`.
 
 ```python
 from evoagentx.rag.rag import RAGEngine
@@ -110,7 +110,7 @@ from evoagentx.rag.rag_config import RAGConfig, ReaderConfig, ChunkerConfig, Emb
 from evoagentx.storages.base import StorageHandler
 from evoagentx.storages.storages_config import StoreConfig, VectorStoreConfig, DBConfig
 
-# 配置存储
+# Configure storage
 store_config = StoreConfig(
     dbConfig=DBConfig(db_name="sqlite", path="./data/cache.db"),
     vectorConfig=VectorStoreConfig(vector_name="faiss", dimensions=1536, index_type="flat_l2"),
@@ -119,24 +119,24 @@ store_config = StoreConfig(
 )
 storage_handler = StorageHandler(storageConfig=store_config)
 
-# 配置 RAG
+# Configure RAG
 rag_config = RAGConfig(
     reader=ReaderConfig(recursive=False, exclude_hidden=True),
     chunker=ChunkerConfig(strategy="simple", chunk_size=512, chunk_overlap=0),
     embedding=EmbeddingConfig(provider="openai", model_name="text-embedding-ada-002", api_key="your-api-key"),
     index=IndexConfig(index_type="vector"),
-    retrieval=RetrievalConfig(retrieval_type="vector", postprocessor_type="simple", top_k=10, similarity_cutoff=0.3)
+    retrieval=RetrievalConfig(retrivel_type="vector", postprocessor_type="simple", top_k=10, similarity_cutoff=0.3)
 )
 
-# 初始化 RAGEngine
+# Initialize RAGEngine
 rag_engine = RAGEngine(config=rag_config, storage_handler=storage_handler)
 ```
 
-### 核心功能使用
+### Core Functionality Usage
 
-1. **加载文档**：
-   - 使用 `read` 方法加载并分块文档到语料库。
-   - 示例：
+1. **Loading Documents**:
+   - Use the `read` method to load and chunk documents into a corpus.
+   - Example:
      ```python
      corpus = rag_engine.read(
          file_paths="./data/docs",
@@ -147,57 +147,57 @@ rag_engine = RAGEngine(config=rag_config, storage_handler=storage_handler)
      )
      ```
 
-2. **索引文档**：
-   - 使用 `add` 方法将语料库或节点列表索引到指定索引类型。
-   - 示例：
+2. **Indexing Documents**:
+   - Use the `add` method to index a corpus or node list into a specified index type.
+   - Example:
      ```python
      rag_engine.add(index_type="vector", nodes=corpus, corpus_id="doc_corpus")
      ```
 
-3. **查询**：
-   - 使用 `query` 方法根据查询字符串或 `Query` 对象检索相关分块。
-   - 示例：
+3. **Querying**:
+   - Use the `query` method to retrieve relevant chunks based on a query string or `Query` object.
+   - Example:
      ```python
      from evoagentx.rag.schema import Query
-     query = Query(query_str="法国的首都是什么？", top_k=5)
+     query = Query(query_str="What is the capital of France?", top_k=5)
      result = rag_engine.query(query, corpus_id="doc_corpus")
-     print(result.corpus.chunks)  # 检索到的分块
+     print(result.corpus.chunks)  # Retrieved chunks
      ```
 
-4. **删除节点或索引**：
-   - 使用 `delete` 方法删除特定节点或整个索引。
-   - 示例：
+4. **Deleting Nodes or Indices**:
+   - Use the `delete` method to remove specific nodes or an entire index.
+   - Example:
      ```python
      rag_engine.delete(corpus_id="doc_corpus", node_ids=["node_1", "node_2"])
-     rag_engine.delete(corpus_id="doc_corpus", index_type="vector")  # 删除整个索引
+     rag_engine.delete(corpus_id="doc_corpus", index_type="vector")  # Delete entire index
      ```
 
-5. **清除索引**：
-   - 使用 `clear` 方法清除特定语料库或所有语料库的索引。
-   - 示例：
+5. **Clearing Indices**:
+   - Use the `clear` method to remove indices for a specific corpus or all corpora.
+   - Example:
      ```python
-     rag_engine.clear(corpus_id="doc_corpus")  # 清除特定语料库
-     rag_engine.clear()  # 清除所有语料库
+     rag_engine.clear(corpus_id="doc_corpus")  # Clear specific corpus
+     rag_engine.clear()  # Clear all corpora
      ```
 
-6. **保存索引**：
-   - 使用 `save` 方法将索引持久化到文件或数据库。
-   - 示例：
+6. **Saving Indices**:
+   - Use the `save` method to persist indices to files or a database.
+   - Example:
      ```python
      rag_engine.save(output_path="./data/indexing", corpus_id="doc_corpus", index_type="vector")
-     rag_engine.save(corpus_id="doc_corpus", table="indexing")  # 保存到数据库
+     rag_engine.save(corpus_id="doc_corpus", table="indexing")  # Save to database
      ```
 
-7. **加载索引**：
-   - 使用 `load` 方法从文件或数据库重建索引。
-   - 示例：
+7. **Loading Indices**:
+   - Use the `load` method to reconstruct indices from files or a database.
+   - Example:
      ```python
      rag_engine.load(source="./data/indexing", corpus_id="doc_corpus", index_type="vector")
-     rag_engine.load(corpus_id="doc_corpus", table="indexing")  # 从数据库加载
+     rag_engine.load(corpus_id="doc_corpus", table="indexing")  # Load from database
      ```
 
-### 使用示例
-以下示例展示如何使用 `RAGEngine` 处理 HotPotQA 数据集，执行文档索引、查询和检索性能评估。[examples/rag_engine.py](../../examples/rag_engine.py)
+### Usage Example
+The following example demonstrates using `RAGEngine` to process a HotPotQA dataset, index documents, query, and evaluate retrieval performance. [examples/rag_engine.py](../../examples/rag_engine.py)
 
 ```python
 import os
@@ -215,14 +215,14 @@ from evoagentx.rag.rag_config import RAGConfig, ReaderConfig, ChunkerConfig, Ind
 from evoagentx.rag.schema import Query, Corpus, Chunk, ChunkMetadata
 from evoagentx.benchmark.hotpotqa import HotPotQA, download_raw_hotpotqa_data
 
-# 加载环境变量
+# Load environment
 load_dotenv()
 
-# 下载数据集
+# Download datasets
 download_raw_hotpotqa_data("hotpot_dev_distractor_v1.json", "./debug/data/hotpotqa")
 datasets = HotPotQA("./debug/data/hotpotqa")
 
-# 初始化 StorageHandler
+# Initialize StorageHandler
 store_config = StoreConfig(
     dbConfig=DBConfig(
         db_name="sqlite",
@@ -238,7 +238,7 @@ store_config = StoreConfig(
 )
 storage_handler = StorageHandler(storageConfig=store_config)
 
-# 初始化 RAGEngine
+# Initialize RAGEngine
 rag_config = RAGConfig(
     reader=ReaderConfig(
         recursive=False, exclude_hidden=True,
@@ -259,9 +259,9 @@ rag_config = RAGConfig(
     ),
     index=IndexConfig(index_type="vector"),
     retrieval=RetrievalConfig(
-        retrieval_type="vector",
+        retrivel_type="vector",
         postprocessor_type="simple",
-        top_k=10,  # 检索前 10 个上下文
+        top_k=10,  # Retrieve top-10 contexts
         similarity_cutoff=0.3,
         keyword_filters=None,
         metadata_filters=None
@@ -270,7 +270,7 @@ rag_config = RAGConfig(
 rag_engine = RAGEngine(config=rag_config, storage_handler=storage_handler)
 
 def create_corpus_from_context(context: List[List], corpus_id: str) -> Corpus:
-    """将 HotPotQA 上下文转换为用于索引的语料库。"""
+    """Convert HotPotQA context into a Corpus for indexing."""
     chunks = []
     for title, sentences in context:
         for idx, sentence in enumerate(sentences):
@@ -292,7 +292,7 @@ def create_corpus_from_context(context: List[List], corpus_id: str) -> Corpus:
     return Corpus(chunks=chunks, corpus_id=corpus_id)
 
 def evaluate_retrieval(retrieved_chunks: List[Chunk], supporting_facts: List[List], top_k: int) -> Dict[str, float]:
-    """评估检索分块与支持事实的匹配情况。"""
+    """Evaluate retrieved chunks against supporting facts."""
     relevant = {(fact[0], fact[1]) for fact in supporting_facts}
     retrieved = []
     for chunk in retrieved_chunks[:top_k]:
@@ -322,25 +322,25 @@ def evaluate_retrieval(retrieved_chunks: List[Chunk], supporting_facts: List[Lis
     }
 
 def run_evaluation(samples: List[Dict], top_k: int = 5) -> Dict[str, float]:
-    """在 HotPotQA 样本上运行评估。"""
+    """Run evaluation on HotPotQA samples."""
     metrics = defaultdict(list)
     for sample in samples:
         question = sample["question"]
         context = sample["context"]
         supporting_facts = sample["supporting_facts"]
         corpus_id = sample["_id"]
-        logger.info(f"处理样本：{corpus_id}，问题：{question}")
+        logger.info(f"Processing sample: {corpus_id}, question: {question}")
         corpus = create_corpus_from_context(context, corpus_id)
-        logger.info(f"创建了包含 {len(corpus.chunks)} 个分块的语料库")
+        logger.info(f"Created corpus with {len(corpus.chunks)} chunks")
         rag_engine.add(index_type="vector", nodes=corpus, corpus_id=corpus_id)
         query = Query(query_str=question, top_k=top_k)
         result = rag_engine.query(query, corpus_id=corpus_id)
         retrieved_chunks = result.corpus.chunks
-        logger.info(f"查询检索到 {len(retrieved_chunks)} 个分块")
+        logger.info(f"Retrieved {len(retrieved_chunks)} chunks for query")
         sample_metrics = evaluate_retrieval(retrieved_chunks, supporting_facts, top_k)
         for metric_name, value in sample_metrics.items():
             metrics[metric_name].append(value)
-        logger.info(f"样本 {corpus_id} 的指标：{sample_metrics}")
+        logger.info(f"Metrics for sample {corpus_id}: {sample_metrics}")
         rag_engine.clear(corpus_id=corpus_id)
     avg_metrics = {name: sum(values) / len(values) for name, values in metrics.items()}
     return avg_metrics
@@ -349,27 +349,27 @@ if __name__ == "__main__":
     samples = datasets._dev_data[:20]
     print(len(datasets._dev_data))
     avg_metrics = run_evaluation(samples, top_k=5)
-    logger.info("平均指标：")
+    logger.info("Average Metrics:")
     for metric_name, value in avg_metrics.items():
         logger.info(f"{metric_name}: {value:.4f}")
     with open("./debug/data/hotpotqa/evaluation_results.json", "w") as f:
         json.dump(avg_metrics, f, indent=2)
 ```
 
-## 接口列表
+## Interface List
 
-| 方法 | 描述 | 参数 | 返回值 |
-|------|------|------|--------|
-| `__init__` | 初始化 RAGEngine，配置 RAG 和存储处理程序。 | `config: RAGConfig`, `storage_handler: StorageHandler` | 无 |
-| `read` | 加载并分块文档到语料库。 | `file_paths`, `exclude_files`, `filter_file_by_suffix`, `merge_by_file`, `show_progress`, `corpus_id` | `Corpus` |
-| `add` | 将节点添加到指定语料库的索引中。 | `index_type`, `nodes`, `corpus_id` | 无 |
-| `delete` | 删除语料库中的节点或整个索引。 | `corpus_id`, `index_type`, `node_ids`, `metadata_filters` | 无 |
-| `clear` | 清除特定语料库或所有语料库的索引。 | `corpus_id` | 无 |
-| `save` | 将索引保存到文件或数据库。 | `output_path`, `corpus_id`, `index_type`, `table` | 无 |
-| `load` | 从文件或数据库加载索引。 | `source`, `corpus_id`, `index_type`, `table` | 无 |
-| `query` | 执行查询并返回处理后的结果。 | `query`, `corpus_id`, `query_transforms` | `RagResult` |
+| Method | Description | Parameters | Return Value |
+|--------|-------------|------------|--------------|
+| `__init__` | Initializes the RAGEngine with RAG and storage configurations. | `config: RAGConfig`, `storage_handler: StorageHandler` | None |
+| `read` | Loads and chunks documents into a corpus. | `file_paths`, `exclude_files`, `filter_file_by_suffix`, `merge_by_file`, `show_progress`, `corpus_id` | `Corpus` |
+| `add` | Adds nodes to an index for a specific corpus. | `index_type`, `nodes`, `corpus_id` | None |
+| `delete` | Deletes nodes or an entire index from a corpus. | `corpus_id`, `index_type`, `node_ids`, `metadata_filters` | None |
+| `clear` | Clears indices for a specific corpus or all corpora. | `corpus_id` | None |
+| `save` | Saves indices to files or a database. | `output_path`, `corpus_id`, `index_type`, `table` | None |
+| `load` | Loads indices from files or a database. | `source`, `corpus_id`, `index_type`, `table` | None |
+| `query` | Executes a query and returns processed results. | `query`, `corpus_id`, `query_transforms` | `RagResult` |
 
-## 注意事项
-- **查询转换**：`query` 方法支持可选的查询转换用于预处理，可自定义以增强检索效果（例如，HyDE、查询分解）。
-- **存储后端**：确保 `StorageHandler` 正确配置以处理向量和元数据存储。
-- **警告**：多次加载索引可能导致问题（如向量存储中重复插入节点）。在重新加载前清空索引。
+## Notes
+- **Query Transforms**: The `query` method supports optional query transforms for preprocessing, which can be customized to enhance retrieval (e.g., HyDE, query decomposition).
+- **Storage Backend**: Ensure `StorageHandler` is properly configured to handle vector and metadata storage.
+- **Warning**: Loading indices multiple times may cause issues (e.g., duplicate node insertion in vector stores). Clear indices before reloading.

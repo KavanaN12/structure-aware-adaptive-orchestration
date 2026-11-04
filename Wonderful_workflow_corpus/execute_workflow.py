@@ -47,7 +47,7 @@ def main():
     )
     llm = OpenAILLM(config=llm_config)
 
-    # Workflow 路径与目录
+    # Workflow paths and directory
     workdir = os.path.dirname(args.workflow)
 
     

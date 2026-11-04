@@ -1,13 +1,13 @@
-# 📱 EvoAgentX 微信二维码
+# 📱 EvoAgentX WeChat QR Codes
 
-### 📢 官方公众号:
+### 📢 Official Account:
 
-<!-- ![EvoAgentX 公众号](./wechat_official_account.jpeg) -->
-<img src="./wechat_official_account.jpeg" alt="EvoAgentX 公众号" width="300"/>
+<!-- ![EvoAgentX Official Account](./wechat_official_account.jpeg) -->
+<img src="./wechat_official_account.jpeg" alt="EvoAgentX Official Account" width="300"/>
 
 ---
 
-### 👥 微信交流群:
+### 👥 WeChat Community Group:
 
-<!-- ![微信群二维码](./wechat_group_chat_1.jpeg) -->
-<img src="./wechat_group_chat_1.jpeg" alt="微信群二维码" width="400"/>
+<!-- ![WeChat Group QR Code](./wechat_group_chat_1.jpeg) -->
+<img src="./wechat_group_chat_1.jpeg" alt="WeChat Group QR Code" width="400"/>

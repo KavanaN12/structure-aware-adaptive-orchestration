@@ -38,10 +38,10 @@ def validate_input(ticket, rules):
 
 
 def classify(ticket):
-    m=ticket['message']
-    refund=any(w in m for w in ('退款','拿回钱'))
-    exchange='换' in m
-    shipping=any(w in m for w in ('物流','快递','订单到哪'))
+    m=ticket['message'].lower()
+    refund=any(w in m for w in ('refund', 'money back', '退款', '拿回钱'))
+    exchange=any(w in m for w in ('exchange', 'replace', '换'))
+    shipping=any(w in m for w in ('shipping', 'delivery', 'tracking', '物流', '快递', '订单到哪'))
     present=[c for c,ok in [('refund',refund),('exchange',exchange),('shipping',shipping)] if ok]
     return present[0] if len(present)==1 else 'other'
 
@@ -114,7 +114,7 @@ class Executor:
               ('audit',Audit,['decision_json'],'answer')]
         nodes=[WorkFlowNode(name=name,description=name,inputs=[p(n) for n in ins],outputs=[p(out)],
             action_graph=cls(name=name,description=name,llm_config=self.config)) for name,cls,ins,out in spec]
-        graph=WorkFlowGraph(goal='执行可审计的售后决策程序',nodes=nodes,
+        graph=WorkFlowGraph(goal='Execute auditable after-sales decision procedure',nodes=nodes,
             edges=[WorkFlowEdge(source='intake',target='decision'),WorkFlowEdge(source='decision',target='audit')],
             workflow_inputs=[p('ticket'),p('rules')],workflow_outputs=[p('answer')])
         result=WorkFlow(graph=graph,llm=self.llm).execute(
@@ -163,7 +163,7 @@ def experiment(out):
             'accepted':accepted,'fixed_validation_ids':fixed,'regressed_validation_ids':regressed})
         if not accepted: break
         best=candidate['rules'];current_validation=validation
-        print(f'第{generation}代：{candidate["mutation"]}，验证准确率 {validation["accuracy"]:.1%}',flush=True)
+        print(f'Generation {generation}: {candidate["mutation"]}, validation accuracy {validation["accuracy"]:.1%}',flush=True)
     # Test labels never enter mutation, ranking, or selection above.
     initial=evaluate(ex,TEST,INITIAL_RULES);final=evaluate(ex,TEST,best)
     summary={'version':3,'mode':'deterministic_evoagentx_execution','seeded_defects':True,
@@ -173,21 +173,21 @@ def experiment(out):
         'test_count':len(TEST),'generations':len(history),'workflow_executions':ex.executions,
         'llm_api_calls':0,'elapsed_seconds':round(time.monotonic()-start,2),
         'initial_rules':INITIAL_RULES,'final_rules':best,
-        'limitations':['确定性规则程序的真实执行，不是LLM提示词进化或LLM成绩',
-                      '有意设置四个可修复缺陷；候选空间仅16种配置',
-                      '词法分类仅覆盖教学语句，不是通用自然语言理解',
-                      '近分布合成测试，不能证明真实业务泛化或多Agent优于单模型']}
+        'limitations':['Deterministic rule program execution, not LLM prompt evolution or benchmark score',
+                      'Intentionally designed with four repairable defects; candidate space is only 16 configurations',
+                      'Lexical classification covers only teaching utterances, not general NLU',
+                      'Near-distribution synthetic test, does not prove general enterprise generalization or multi-agent superiority over single model']}
     result={'summary':summary,'history':history,'initial_test':initial,'final_test':final,
             'policy':POLICY,'train':TRAIN,'validation':VALIDATION,'test':TEST,
             'source_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     save_json(out/'result.json',result);save_json(out/'search_trials.json',all_trials)
-    print(json.dumps(summary,ensure_ascii=False,indent=2)); print('结果：',out/'result.json')
+    print(json.dumps(summary,ensure_ascii=False,indent=2)); print('Result: ',out/'result.json')
     return result
 
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--verify',action='store_true',help='拒绝任何LLM调用，并验证搜索结果')
+    ap.add_argument('--verify',action='store_true',help='Reject any LLM invocation and verify search results')
     args=ap.parse_args()
     stamp=datetime.now(ZoneInfo('Asia/Shanghai')).strftime('%Y%m%d_%H%M%S_%f')
     out=Path(__file__).resolve().parent/'output'/('rule_search_'+stamp)

@@ -1,5 +1,5 @@
 """
-图像工具工具函数模块
+Image tools utility functions module.
 """
 
 from .openai_utils import (

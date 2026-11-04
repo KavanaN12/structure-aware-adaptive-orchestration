@@ -6,10 +6,10 @@ from loguru import logger
 if hasattr(sys.stdout, "buffer"):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-# 清空默认 handler，避免重复输出
+# Remove default handler to avoid duplicate output
 logger.remove()
 
-# 控制台输出
+# Console output
 logger.add(sys.stdout, level="INFO")
 # file_handler_id = None 
 save_logging_file = None  

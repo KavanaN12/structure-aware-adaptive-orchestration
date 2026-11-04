@@ -40,44 +40,54 @@ class LiteLLM(OpenAILLM):
         else:
             # Set environment variables based on the company
             if company == "openai":
+                self.config.openai_key = self.config.openai_key or os.getenv("OPENAI_API_KEY")
                 if not self.config.openai_key:
-                    raise ValueError("OpenAI API key is required for OpenAI models. You should set `openai_key` in LiteLLMConfig")
+                    raise ValueError("OpenAI API key is required for OpenAI models. You should set `openai_key` in LiteLLMConfig or set OPENAI_API_KEY in .env")
                 os.environ["OPENAI_API_KEY"] = self.config.openai_key
             elif company == "azure":
+                self.config.azure_key = self.config.azure_key or os.getenv("AZURE_API_KEY")
+                self.config.azure_endpoint = self.config.azure_endpoint or os.getenv("AZURE_API_BASE")
                 if not self.config.azure_key or not self.config.azure_endpoint:
-                    raise ValueError("Azure OpenAI key and endpoint are required for Azure models. You should set `azure_key` and `azure_endpoint` in LiteLLMConfig")
+                    raise ValueError("Azure OpenAI key and endpoint are required for Azure models. You should set `azure_key` and `azure_endpoint` in LiteLLMConfig or set AZURE_API_KEY and AZURE_API_BASE in .env")
                 os.environ["AZURE_API_KEY"] = self.config.azure_key
                 os.environ["AZURE_API_BASE"] = self.config.azure_endpoint
                 if self.config.api_version:
                     os.environ["AZURE_API_VERSION"] = self.config.api_version
             elif company == "deepseek":
+                self.config.deepseek_key = self.config.deepseek_key or os.getenv("DEEPSEEK_API_KEY")
                 if not self.config.deepseek_key:
-                    raise ValueError("DeepSeek API key is required for DeepSeek models. You should set `deepseek_key` in LiteLLMConfig")
+                    raise ValueError("DeepSeek API key is required for DeepSeek models. You should set `deepseek_key` in LiteLLMConfig or set DEEPSEEK_API_KEY in .env")
                 os.environ["DEEPSEEK_API_KEY"] = self.config.deepseek_key
             elif company == "anthropic":
+                self.config.anthropic_key = self.config.anthropic_key or os.getenv("ANTHROPIC_API_KEY")
                 if not self.config.anthropic_key:
-                    raise ValueError("Anthropic API key is required for Anthropic models. You should set `anthropic_key` in LiteLLMConfig")
+                    raise ValueError("Anthropic API key is required for Anthropic models. You should set `anthropic_key` in LiteLLMConfig or set ANTHROPIC_API_KEY in .env")
                 os.environ["ANTHROPIC_API_KEY"] = self.config.anthropic_key
             elif company == "gemini":
+                self.config.gemini_key = self.config.gemini_key or os.getenv("GEMINI_API_KEY")
                 if not self.config.gemini_key:
-                    raise ValueError("Gemini API key is required for Gemini models. You should set `gemini_key` in LiteLLMConfig")
+                    raise ValueError("Gemini API key is required for Gemini models. You should set `gemini_key` in LiteLLMConfig or set GEMINI_API_KEY in .env")
                 os.environ["GEMINI_API_KEY"] = self.config.gemini_key 
             elif company == "meta_llama":
+                self.config.meta_llama_key = self.config.meta_llama_key or os.getenv("LLAMA_API_KEY")
                 if not self.config.meta_llama_key:
-                    raise ValueError("Meta Llama API key is required for Meta Llama models. You should set `meta_llama_key` in LiteLLMConfig")
+                    raise ValueError("Meta Llama API key is required for Meta Llama models. You should set `meta_llama_key` in LiteLLMConfig or set LLAMA_API_KEY in .env")
                 os.environ["LLAMA_API_KEY"] = self.config.meta_llama_key
             elif company == "openrouter":
+                self.config.openrouter_key = self.config.openrouter_key or os.getenv("OPENROUTER_API_KEY")
                 if not self.config.openrouter_key:
-                    raise ValueError("OpenRouter API key is required for OpenRouter models. You should set `openrouter_key` in LiteLLMConfig. You can also set `openrouter_base` in LiteLLMConfig to use a custom base URL [optional]")
+                    raise ValueError("OpenRouter API key is required for OpenRouter models. You should set `openrouter_key` in LiteLLMConfig or set OPENROUTER_API_KEY in .env")
                 os.environ["OPENROUTER_API_KEY"] = self.config.openrouter_key
                 os.environ["OPENROUTER_API_BASE"] = self.config.openrouter_base # [optional]
             elif company == "perplexity":
+                self.config.perplexity_key = self.config.perplexity_key or os.getenv("PERPLEXITYAI_API_KEY")
                 if not self.config.perplexity_key:
-                    raise ValueError("Perplexity API key is required for Perplexity models. You should set `perplexity_key` in LiteLLMConfig")
+                    raise ValueError("Perplexity API key is required for Perplexity models. You should set `perplexity_key` in LiteLLMConfig or set PERPLEXITYAI_API_KEY in .env")
                 os.environ["PERPLEXITYAI_API_KEY"] = self.config.perplexity_key
             elif company == "groq":
+                self.config.groq_key = self.config.groq_key or os.getenv("GROQ_API_KEY")
                 if not self.config.groq_key:
-                    raise ValueError("Groq API key is required for Groq models. You should set `groq_key` in LiteLLMConfig")
+                    raise ValueError("Groq API key is required for Groq models. You should set `groq_key` in LiteLLMConfig or set GROQ_API_KEY in .env")
                 os.environ["GROQ_API_KEY"] = self.config.groq_key
             else:
                 raise ValueError(f"Unsupported company: {company}")

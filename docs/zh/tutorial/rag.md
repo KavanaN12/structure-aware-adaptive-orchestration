@@ -1,28 +1,32 @@
-# 使用 RAGEngine 构建您的第一个 RAG 系统
+# Build Your First RAG System with RAGEngine
 
-在 EvoAgentX 中，`RAGEngine` 是一个强大的工具，用于构建检索增强生成（RAG）系统。它允许您加载文档、创建可搜索的索引，并检索相关信息来回答问题。本教程专为初学者设计，将指导您完成使用 `RAGEngine` 创建和使用 RAG 系统的基本步骤：
+In EvoAgentX, the `RAGEngine` is a powerful tool for building Retrieval-Augmented Generation (RAG) systems. It allows you to load documents, create searchable indices, and retrieve relevant information to answer questions. This tutorial is designed for beginners and will guide you through the essential steps to create and use a RAG system with `RAGEngine`:
 
-1. **设置 RAGEngine**：学习如何配置和初始化引擎。
-2. **索引和查询文档**：加载一个简单数据集并查询以找到答案。
-3. **保存和加载索引**：保存您的索引数据并在以后重复使用。
+1. **Setting Up RAGEngine**: Learn how to configure and initialize the engine.
+2. **Indexing and Querying Documents**: Load a simple dataset and query it to find answers.
+3. **Saving and Loading Indices**: Save your indexed data and reuse it later.
 
-完成本教程后，您将能够设置一个基础的 RAG 系统，索引文档，查询它们，并持久化您的工作以供未来使用。我们将使用 HotPotQA 数据集的一个样本来进行测试。
+By the end of this tutorial, you’ll be able to set up a basic RAG system, index documents, query them, and persist your work for future use. We’ll use a sample from the HotPotQA dataset to make it practical and fun!
 
-## 1. 设置 RAGEngine
+## 1. Setting Up RAGEngine
 
-第一步是设置您的环境并初始化 `RAGEngine`。这包括安装依赖项、配置存储后端和设置嵌入模型。
+The first step is to set up your environment and initialize `RAGEngine`. This involves installing dependencies, configuring the storage backend, and setting up the embedding model.
 
-### 安装依赖项
-确保您已安装 EvoAgentX。您还需要一个 OpenAI API 密钥用于嵌入文本。
+### Install Dependencies
+Ensure you have EvoAgentX installed. You’ll also need an OpenAI API key for embeddings. Run the following in your terminal:
 
-在您的项目目录中创建一个 `.env` 文件，并添加您的 OpenAI API 密钥：
-
-```plaintext
-OPENAI_API_KEY=您的-openai-api-密钥
+```bash
+pip install evoagentx llama_index pydantic python-dotenv
 ```
 
-### 配置环境
-让我们编写一个 Python 脚本来设置 `RAGEngine`。我们将使用 SQLite 存储元数据，FAISS 存储向量嵌入。
+Create a `.env` file in your project directory and add your OpenAI API key:
+
+```plaintext
+OPENAI_API_KEY=your-openai-api-key
+```
+
+### Configure the Environment
+Let’s write a Python script to set up `RAGEngine`. We’ll use SQLite for metadata storage and FAISS for vector embeddings, which are beginner-friendly options.
 
 ```python
 import os
@@ -32,11 +36,11 @@ from evoagentx.rag.rag_config import RAGConfig, ReaderConfig, ChunkerConfig, Emb
 from evoagentx.storages.base import StorageHandler
 from evoagentx.storages.storages_config import StoreConfig, VectorStoreConfig, DBConfig
 
-# 加载环境变量
+# Load environment variables
 load_dotenv()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-# 配置存储（SQLite 用于元数据，FAISS 用于向量）
+# Configure storage (SQLite for metadata, FAISS for vectors)
 store_config = StoreConfig(
     dbConfig=DBConfig(db_name="sqlite", path="./data/cache.db"),
     vectorConfig=VectorStoreConfig(vector_name="faiss", dimensions=1536, index_type="flat_l2"),
@@ -45,7 +49,7 @@ store_config = StoreConfig(
 )
 storage_handler = StorageHandler(storageConfig=store_config)
 
-# 配置 RAGEngine
+# Configure RAGEngine
 rag_config = RAGConfig(
     reader=ReaderConfig(recursive=False, exclude_hidden=True),
     chunker=ChunkerConfig(strategy="simple", chunk_size=512, chunk_overlap=50),
@@ -54,31 +58,31 @@ rag_config = RAGConfig(
     retrieval=RetrievalConfig(retrieval_type="vector", postprocessor_type="simple", top_k=3, similarity_cutoff=0.3)
 )
 
-# 初始化 RAGEngine
+# Initialize RAGEngine
 rag_engine = RAGEngine(config=rag_config, storage_handler=storage_handler)
 
-print("RAGEngine 已准备就绪！")
+print("RAGEngine is ready to go!")
 ```
 
-### 代码解析
-- **环境设置**：我们从 `.env` 文件中加载 OpenAI API 密钥。
-- **存储配置**：设置 SQLite 存储元数据，FAISS 存储向量嵌入。`dimensions=1536` 与 OpenAI 嵌入模型匹配。
-- **RAG 配置**：配置 RAG 流程：
-  - `ReaderConfig`：读取文件（稍后我们将使用 JSON 文件）。
-  - `ChunkerConfig`：将文档分割成 512 字符的分块，50 字符重叠。
-  - `EmbeddingConfig`：使用 OpenAI 的 `text-embedding-ada-002` 生成嵌入。
-  - `IndexConfig`：创建向量索引。
-  - `RetrievalConfig`：检索相似度得分高于 0.3 的前 3 个分块。
-- **初始化**：创建 `RAGEngine` 实例，准备处理文档。
+### What’s Happening Here?
+- **Environment Setup**: We load the OpenAI API key from the `.env` file.
+- **Storage Configuration**: We set up SQLite to store metadata and FAISS to store vector embeddings. The `dimensions=1536` matches the OpenAI embedding model.
+- **RAG Configuration**: We configure the pipeline:
+  - `ReaderConfig`: Reads files (we’ll use a JSON file later).
+  - `ChunkerConfig`: Splits documents into 512-character chunks with 50-character overlap.
+  - `EmbeddingConfig`: Uses OpenAI’s `text-embedding-ada-002` for embeddings.
+  - `IndexConfig`: Creates a vector index.
+  - `RetrievalConfig`: Retrieves the top 3 most similar chunks with a similarity score above 0.3.
+- **Initialization**: We create the `RAGEngine` instance, ready to process documents.
 
-有关配置的更多详细信息，请参见 [RAGEngine 文档](../modules/rag.md)。
+For more details on configuration, see the [RAGEngine documentation](../modules/rag.md).
 
-## 2. 索引和查询文档
+## 2. Indexing and Querying Documents
 
-现在，我们将索引 HotPotQA 数据集中的一个文档并查询它。我们将使用您提供的第一个 HotPotQA 示例，其中包含关于 Scott Derrickson 和 Ed Wood 的信息，并回答问题：“Scott Derrickson 和 Ed Wood 是同一个国籍吗？”
+Now, let’s index a document from the HotPotQA dataset and query it. We’ll use the first HotPotQA example you provided, which contains information about Scott Derrickson and Ed Wood, and answer the question: “Were Scott Derrickson and Ed Wood of the same nationality?”
 
-### 准备数据集
-创建一个名为 `data` 的目录，并将 HotPotQA 示例保存为 `hotpotqa_sample.json`：
+### Prepare the Dataset
+Create a directory called `data` and save the HotPotQA example as `hotpotqa_sample.json`:
 
 ```json
 {
@@ -188,8 +192,8 @@ print("RAGEngine 已准备就绪！")
 }
 ```
 
-### 索引文档
-让我们编写一个脚本加载 JSON 文件，索引其内容并查询它。创建一个名为 `rag_tutorial.py` 的文件：
+### Index the Document
+Let’s write a script to load the JSON file, index its content, and query it. Create a file called `rag_tutorial.py`:
 
 ```python
 import os
@@ -203,11 +207,11 @@ from evoagentx.rag.rag_config import RAGConfig, ReaderConfig, ChunkerConfig, Emb
 from evoagentx.storages.base import StorageHandler
 from evoagentx.storages.storages_config import StoreConfig, VectorStoreConfig, DBConfig
 
-# 加载环境变量
+# Load environment variables
 load_dotenv()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-# 配置存储（SQLite 用于元数据，FAISS 用于向量）
+# Configure storage (SQLite for metadata, FAISS for vectors)
 store_config = StoreConfig(
     dbConfig=DBConfig(db_name="sqlite", path="./data/cache.db"),
     vectorConfig=VectorStoreConfig(vector_name="faiss", dimensions=1536, index_type="flat_l2"),
@@ -216,7 +220,7 @@ store_config = StoreConfig(
 )
 storage_handler = StorageHandler(storageConfig=store_config)
 
-# 配置 RAGEngine
+# Configure RAGEngine
 rag_config = RAGConfig(
     reader=ReaderConfig(recursive=False, exclude_hidden=True),
     chunker=ChunkerConfig(strategy="simple", chunk_size=512, chunk_overlap=50),
@@ -225,17 +229,16 @@ rag_config = RAGConfig(
     retrieval=RetrievalConfig(retrieval_type="vector", postprocessor_type="simple", top_k=3, similarity_cutoff=0.3)
 )
 
-# 初始化 RAGEngine
+# Initialize RAGEngine
 rag_engine = RAGEngine(config=rag_config, storage_handler=storage_handler)
 
-print("RAGEngine 已准备就绪！")
+print("RAGEngine is ready to go!")
 
-
-# 步骤 1：加载并索引 HotPotQA 示例
+# Step 1: Load and index the HotPotQA sample
 with open("./data/hotpotqa_sample.json", "r", encoding="utf-8") as f:
     hotpotqa_data = json.load(f)
 
-# 创建一个临时文本文件，包含上下文用于索引
+# Create a temporary text file with the context for indexing
 context = hotpotqa_data["context"]
 with open("./data/hotpotqa_context.txt", "w", encoding="utf-8") as f:
     for title, sentences in context:
@@ -244,7 +247,7 @@ with open("./data/hotpotqa_context.txt", "w", encoding="utf-8") as f:
             f.write(f"{sentence}\n")
         f.write(f"\n\n")
 
-# 索引文本文件
+# Index the text file
 corpus = rag_engine.read(
     file_paths="./data/hotpotqa_context.txt",
     filter_file_by_suffix=[".txt"],
@@ -254,47 +257,47 @@ corpus = rag_engine.read(
 )
 rag_engine.add(index_type="vector", nodes=corpus, corpus_id="hotpotqa_corpus")
 
-print("文档索引成功！")
+print("Documents indexed successfully!")
 
-# 步骤 2：查询索引
+# Step 2: Query the index
 query = Query(query_str="Were Scott Derrickson and Ed Wood of the same nationality?", top_k=3)
 result = rag_engine.query(query, corpus_id="hotpotqa_corpus")
 
-# 打印检索到的分块
-print("\n检索到的答案：")
+# Print the retrieved chunks
+print("\nRetrieved answers:")
 for i, chunk in enumerate(result.corpus.chunks, 1):
     print(f"{i}. {chunk.text}")
 
-# 清理
+# Clean up
 rag_engine.clear(corpus_id="hotpotqa_corpus")
 ```
 
-### 运行脚本
-运行脚本：
+### Run the Script
+Run the script:
 
 ```bash
 python rag_tutorial.py
 ```
 
-### 代码解析
-- **加载数据**：我们读取 HotPotQA JSON 文件并提取其 `context` 字段，包含关于 Scott Derrickson 和 Ed Wood 的文本。
-- **索引**：
-  - 创建一个临时文本文件（`hotpotqa_context.txt`），格式化上下文以便阅读。
-  - `read` 方法将文本文件加载到 `Corpus` 中，根据之前设置的 512 字符限制分割成块。
-  - `add` 方法使用 OpenAI 嵌入将分块索引到向量索引中。
-- **查询**：
-  - 创建一个 `Query` 对象，包含数据集中的问题。
-  - `query` 方法检索与问题最相似的 3 个分块。
-  - 结果包括表明两人都是美国人的句子（例如，“Scott Derrickson… 是美国导演”和“爱德华·戴维斯·伍德二世… 是美国电影制片人”）。
-- **清理**：清除索引以释放内存。
+### What’s Happening Here?
+- **Loading the Data**: We read the HotPotQA JSON file and extract its `context` field, which contains text about Scott Derrickson and Ed Wood.
+- **Indexing**:
+  - We create a temporary text file (`hotpotqa_context.txt`) with the context, formatted for readability.
+  - The `read` method loads the text file into a `Corpus`, splitting it into chunks (based on the 512-character limit set earlier).
+  - The `add` method indexes the chunks into a vector index using OpenAI embeddings.
+- **Querying**:
+  - We create a `Query` object with the question from the dataset.
+  - The `query` method retrieves the top 3 chunks most similar to the question.
+  - The results include sentences indicating both individuals are American (e.g., “Scott Derrickson… is an American director” and “Edward Davis Wood Jr… was an American filmmaker”).
+- **Cleanup**: We clear the index to free up memory.
 
-### 预期输出
-您应该看到类似以下内容：
+### Expected Output
+You should see something like:
 
 ```
-文档索引成功！
+Documents indexed successfully!
 
-检索到的答案：
+Retrieved answers:
 1. # Ed Wood (film)Ed Wood is a 1994 American biographical period comedy-drama film directed and produced by Tim Burton, and starring Johnny Depp as cult filmmaker Ed Wood.
  The film concerns the period in Wood's life when he made his best-known films as well as his relationship with actor Bela Lugosi, played by Martin Landau. 
  Sarah Jessica Parker, Patricia Arquette, Jeffrey Jones, Lisa Marie, and Bill Murray are among the supporting cast.
@@ -353,28 +356,29 @@ python rag_tutorial.py
  In "Doctor Strange", surgeon Strange learns the mystic arts after a career-ending car accident.
 ```
 
-这些分块的top1可以确认 Scott Derrickson 和 Ed Wood 都是美国人。
+The top1 in these chunks confirm that both Scott Derrickson and Ed Wood are American.
 
-有关索引和查询的更多详细信息，请参见 [RAGEngine 文档](../modules/rag.md)。
+For more details on indexing and querying, see the [RAGEngine documentation](../modules/rag.md).
 
-## 3. 保存和加载索引
+## 3. Saving and Loading Indices
 
-索引文档后，您可以保存索引以便以后重复使用，而无需重新处理数据。这对于大型数据集或生产环境非常有用。
+Once you’ve indexed your documents, you can save the index to reuse it later without reprocessing the data. This is useful for large datasets or production environments.
 
-### 保存索引
-修改 `rag_tutorial.py` 脚本，在索引后保存索引。在 `rag_engine.add` 后添加以下代码：
+### Save the Index
+Modify the `rag_tutorial.py` script to save the index after indexing. Add the following line after `rag_engine.add`:
 
 ```python
-# 将索引保存到磁盘
+# Save the index to disk
 rag_engine.save(output_path="./data/indexing", corpus_id="hotpotqa_corpus", index_type="vector")
-print("索引已保存到 ./data/indexing")
+print("Index saved to ./data/indexing")
 ```
 
-### 加载索引
-要加载保存的索引并查询它，创建一个名为 `rag_load.py` 的新脚本：
+### Load the Index
+To load the saved index and query it, create a new script called `rag_load.py`:
 
 ```python
 import os
+import json
 
 from dotenv import load_dotenv
 
@@ -384,11 +388,11 @@ from evoagentx.rag.rag_config import RAGConfig, ReaderConfig, ChunkerConfig, Emb
 from evoagentx.storages.base import StorageHandler
 from evoagentx.storages.storages_config import StoreConfig, VectorStoreConfig, DBConfig
 
-# 加载环境变量
+# Load environment variables
 load_dotenv()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-# 配置存储（SQLite 用于元数据，FAISS 用于向量）
+# Configure storage (SQLite for metadata, FAISS for vectors)
 store_config = StoreConfig(
     dbConfig=DBConfig(db_name="sqlite", path="./data/cache.db"),
     vectorConfig=VectorStoreConfig(vector_name="faiss", dimensions=1536, index_type="flat_l2"),
@@ -397,7 +401,7 @@ store_config = StoreConfig(
 )
 storage_handler = StorageHandler(storageConfig=store_config)
 
-# 配置 RAGEngine
+# Configure RAGEngine
 rag_config = RAGConfig(
     reader=ReaderConfig(recursive=False, exclude_hidden=True),
     chunker=ChunkerConfig(strategy="simple", chunk_size=512, chunk_overlap=50),
@@ -406,52 +410,52 @@ rag_config = RAGConfig(
     retrieval=RetrievalConfig(retrieval_type="vector", postprocessor_type="simple", top_k=3, similarity_cutoff=0.3)
 )
 
-# 初始化 RAGEngine
+# Initialize RAGEngine
 rag_engine = RAGEngine(config=rag_config, storage_handler=storage_handler)
 
-print("RAGEngine 已准备就绪！")
+print("RAGEngine is ready to go!")
 
-# 加载保存的索引
+# Load the saved index
 rag_engine.load(source="./data/indexing", corpus_id="hotpotqa_corpus", index_type="vector")
-print("索引加载成功！")
+print("Index loaded successfully!")
 
-# 查询加载的索引
+# Query the loaded index
 query = Query(query_str="Were Scott Derrickson and Ed Wood of the same nationality?", top_k=3)
 result = rag_engine.query(query, corpus_id="hotpotqa_corpus")
 
-# 打印检索到的分块
-print("\n检索到的答案：")
+# Print the retrieved chunks
+print("\nRetrieved answers:")
 for i, chunk in enumerate(result.corpus.chunks, 1):
     print(f"{i}. {chunk.text}")
 
-# 清理
+# Clean up
 rag_engine.clear(corpus_id="hotpotqa_corpus")
 ```
 
-### 运行脚本
-运行脚本：
+### Run the Script
+Run the script:
 
 ```bash
 python rag_load.py
 ```
 
-### 代码解析
-- **保存**：`save` 方法将向量索引和元数据存储到 `./data/indexing` 目录。
-- **加载**：`load` 方法从保存的文件重建索引，无需重新索引即可查询。
-- **查询**：我们运行与之前相同的查询，结果应一致。
-- **清理**：清除索引以保持整洁。
+### What’s Happening Here?
+- **Saving**: The `save` method stores the vector index and metadata to the `./data/indexing` directory.
+- **Loading**: The `load` method reconstructs the index from the saved files, making it ready for querying without re-indexing.
+- **Querying**: We run the same query as before, and the results should be identical.
+- **Cleanup**: We clear the index to keep things tidy.
 
-### 预期输出
-输出应与第 2 节相同，确认加载的索引正常工作。
+### Expected Output
+The output should be the same as in Section 2, confirming that the loaded index works correctly.
 
-有关保存和加载的更多详细信息，请参见 [RAGEngine 文档](../modules/rag.md)。
+For more details on saving and loading, see the [RAGEngine documentation](../modules/rag.md).
 
-## 下一步
-恭喜您！您已使用 `RAGEngine` 构建了第一个 RAG 系统。以下是一些进一步探索的建议：
-- 尝试索引更大的数据集或不同文件类型（如 PDF）。
-- 实验不同的分块大小或嵌入模型（如 Hugging Face, ollama）。
-- 将 `RAGEngine` 与 EvoAgentX 代理结合，自动回答问题。
+## Next Steps
+Congratulations! You’ve built your first RAG system with `RAGEngine`. Here are some ideas to explore next:
+- Try indexing a larger dataset or different file types (e.g., PDFs).
+- Experiment with different chunk sizes or embedding models (e.g., Hugging Face).
+- Integrate `RAGEngine` with an EvoAgentX agent to answer questions automatically.
 
-有关完整示例，请参见 [RAGEngine 示例](../../../examples/rag.py)。
+For a complete example, refer to the [RAGEngine example](../../examples/rag.py).
 
-祝您在 EvoAgentX 中愉快地构建！
+Happy building with EvoAgentX!

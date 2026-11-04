@@ -931,13 +931,13 @@ class WorkFlowGraph(BaseModule):
             for start_node, loops in loops_from_init_node.items():
                 for loop in loops:
                     if not contain_loop(all_loops[start_node], loop):
-                        # 合并从相同的start_node开始的环
+                        # Merge loops starting from the same start_node
                         all_loops[start_node].append(loop)
         
         if len(all_loops) <= 1:
             return all_loops
         
-        # merge same loops with different starts (因为同一个环可能在之前的遍历中有不同的start_node)
+        # Merge identical loops with different starts (the same loop may have different start_nodes in previous traversals)
         loop_to_start_nodes = defaultdict(dict)
         for start_node, loops in all_loops.items():
             for loop in loops:
@@ -945,7 +945,7 @@ class WorkFlowGraph(BaseModule):
                 loop_to_start_nodes[normalized_loop][start_node] = loop
         
         all_paths: List[List[str]] = [] 
-        # 用深度遍历来判断一个环中的开始节点
+        # Use depth-first traversal to identify start node in a loop
         for initial_node in initial_nodes:
             all_paths.extend(self.get_all_paths_from_node(initial_node))
         
@@ -1224,7 +1224,7 @@ class WorkFlowGraph(BaseModule):
 
         def dfs(current_node_name: str, path: List[str]):
             if current_node_name in visited:
-                # 如果一个loop的end node只有指向loop的start node的边，那么添加这条路径
+                # If a loop's end node only has an edge pointing to the loop's start node, add this path
                 if path and len(self.get_node_children(path[-1])) == 1:
                     all_paths.append(path.copy())
                 return
@@ -1319,10 +1319,10 @@ class WorkFlowGraph(BaseModule):
                     current_uncompleted_children_nodes = [] 
                     for child in children_nodes:
                         if self.is_loop_start(node=child):
-                            # node_name是一个环的结束的时候，如果它的子节点是环的开始，那么无论它是否completed，都添加到下一步可执行的操作
+                            # When node_name is the end of a loop: if child is the loop start, add to next executable tasks regardless of completed status
                             current_uncompleted_children_nodes.append(child)
                         else:
-                            # node_name是环的结束，但是子节点不是环的开始时，需要检查child是否已经completed，只添加未完成的任务
+                            # When node_name is the end of a loop but child is not loop start: verify child is completed, add only uncompleted tasks
                             current_uncompleted_children_nodes.extend(self.filter_completed_nodes(nodes=[child]))
                 else:
                     current_uncompleted_children_nodes = self.filter_completed_nodes(nodes=children_nodes)
@@ -1330,7 +1330,7 @@ class WorkFlowGraph(BaseModule):
                     if child not in uncompleted_children_nodes:
                         uncompleted_children_nodes.append(child)
         else:
-            # 不存在环的时候直接得到所有的子节点，并去掉其中已完成的部分
+            # When no loop exists, directly obtain all children and exclude completed tasks
             children_nodes = self.get_all_children_nodes(nodes=node_names)
             uncompleted_children_nodes = self.filter_completed_nodes(nodes=children_nodes)
 

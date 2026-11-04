@@ -59,12 +59,12 @@ class FinanceTool(Tool):
         if not self.financial_data_api_key:
             return {"error": "FINANCIAL_DATA_KEY not provided"}
 
-        # 验证 trading_symbol 是否在 stock_symbols.json 中
+        # Validate whether trading_symbol exists in stock_symbols.json
         validated_symbol = self._validate_stock_symbol(trading_symbol)
         if validated_symbol.get("error"):
             return validated_symbol
         
-        # 使用验证后的 trading_symbol
+        # Use validated trading_symbol
         trading_symbol = validated_symbol.get("trading_symbol", trading_symbol)
 
         start, end = self._normalize_input_dates(unit, start, end)
@@ -349,9 +349,9 @@ class FinanceTool(Tool):
             if " " in s:
                 return s.replace(" ", "T") + "Z"
             return s
-        # 对于 minute 数据，如果输入是纯日期格式，添加默认时间
+        # For minute data, if input is date-only format, add default time
         if is_date_only(start) and is_date_only(end):
-            # 提取日期部分并添加时间
+            # Extract date portion and add time
             start = start[:10] + "T09:30:00Z"
             end = end[:10] + "T16:00:00Z"
             return start, end
@@ -359,27 +359,27 @@ class FinanceTool(Tool):
 
     def _load_stock_symbols(self) -> Dict[str, str]:
         """
-        加载 stock_symbols.json 文件,创建 trading_symbol -> registrant_name 的映射
-        返回字典: {trading_symbol: registrant_name}
+        Load stock_symbols.json and map trading_symbol -> registrant_name.
+        Returns dict: {trading_symbol: registrant_name}
         """
         try:
-            # 获取当前文件所在目录
+            # Get current directory
             current_dir = os.path.dirname(os.path.abspath(__file__))
             json_path = os.path.join(current_dir, "financial_materials", "stock_symbols.json")
             
             with open(json_path, 'r', encoding='utf-8') as f:
                 symbols_data = json.load(f)
             
-            # 创建 trading_symbol -> registrant_name 的映射
+            # Map trading_symbol -> registrant_name
             symbols_dict = {}
             for item in symbols_data:
                 if isinstance(item, dict) and "trading_symbol" in item:
                     symbols_dict[item["trading_symbol"].upper()] = item.get("registrant_name", "")
             
-            logger.info(f"成功加载 {len(symbols_dict)} 个股票代码")
+            logger.info(f"Successfully loaded {len(symbols_dict)} stock symbols")
             return symbols_dict
         except Exception as e:
-            logger.error(f"加载 stock_symbols.json 失败: {e}")
+            logger.error(f"Failed to load stock_symbols.json: {e}")
             return {}
 
     def _init_openrouter_client(self) -> Optional[OpenAI]:
@@ -497,7 +497,7 @@ Please return the stock code directly (e.g., AAPL) or UNKNOWN:"""
         3. If it is a company name, perform fuzzy matching
         4. If all methods fail, return error information
         
-        返回:
+        Returns:
         - Success: {"trading_symbol": "validated code"}
         - Failure: {"error": "error information"}
         """

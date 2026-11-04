@@ -1,2 +1,2 @@
-# 🧑‍⚖️ 评估器接口
+# 🧑‍⚖️ Evaluators
 ::: evoagentx.evaluators

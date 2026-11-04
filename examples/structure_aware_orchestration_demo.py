@@ -21,6 +21,7 @@ os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
 
 from evoagentx.adaptive.agents import get_default_local_llm_config
 from evoagentx.adaptive.orchestrator import AdaptiveCodeOrchestrator, OrchestratorResult
+from evoagentx.models.litellm_model import LiteLLMConfig
 from evoagentx.structure.complexity import ComplexityEngine, ComplexityReport
 
 
@@ -76,11 +77,20 @@ def demonstrate_orchestrator_execution():
     print("2. DEMONSTRATION: Live Adaptive Orchestration (Local Ollama)")
     print("=" * 70)
 
-    # Configure local Ollama connection
-    llm_cfg = get_default_local_llm_config(
-        model="ollama/qwen2.5-coder:1.5b",
-        api_base="http://localhost:11434",
-    )
+    # Detect configured LLM: Gemini from .env or local Ollama fallback
+    gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if gemini_key:
+        print("Detected Gemini API key: using model 'gemini/gemini-3.5-flash-lite'")
+        llm_cfg = LiteLLMConfig(
+            model="gemini/gemini-3.5-flash-lite",
+            api_key=gemini_key,
+        )
+    else:
+        print("Using local Ollama fallback: 'ollama/qwen2.5-coder:1.5b'")
+        llm_cfg = get_default_local_llm_config(
+            model="ollama/qwen2.5-coder:1.5b",
+            api_base="http://localhost:11434",
+        )
     orchestrator = AdaptiveCodeOrchestrator(llm_config=llm_cfg)
 
     target_code = """def filter_and_scale(numbers: list[int], threshold: int, factor: int) -> list[int]:

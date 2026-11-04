@@ -1,2 +1,2 @@
-# 🧠 核心模块
+# 🧠 Core
 ::: evoagentx.core

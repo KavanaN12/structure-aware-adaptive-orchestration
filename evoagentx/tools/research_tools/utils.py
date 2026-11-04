@@ -145,14 +145,14 @@ def _extract_doi_from_known_path(parsed) -> str:
     if host.endswith("doi.org") or host.endswith("dx.doi.org"):
         return _clean_doi(path.lstrip("/"))
 
-    # Case 2: Springer link: /article/<doi> 或 /chapter/<doi>
+    # Case 2: Springer link: /article/<doi> or /chapter/<doi>
     if "link.springer.com" in host:
         for prefix in ("/article/", "/chapter/", "/book/"):
             if path.startswith(prefix):
                 candidate = path[len(prefix):]
                 return _clean_doi(candidate)
 
-    # Case 3: Wiley / Taylor & Francis / Sage / etc: /doi/<doi> 或 /doi/full/<doi> ...
+    # Case 3: Wiley / Taylor & Francis / Sage / etc: /doi/<doi> or /doi/full/<doi> ...
     if any(d in host for d in (
         "onlinelibrary.wiley.com",
         "tandfonline.com",
@@ -171,7 +171,7 @@ def _extract_doi_from_known_path(parsed) -> str:
                 if doi:
                     return doi
 
-    # Case 4: ACM: /doi/10.1145/... 或 /doi/abs/10.1145/...
+    # Case 4: ACM: /doi/10.1145/... or /doi/abs/10.1145/...
     if "dl.acm.org" in host:
         if "/doi/" in path:
             candidate = path.split("/doi/", 1)[1]
@@ -184,7 +184,7 @@ def _extract_doi_from_known_path(parsed) -> str:
             if doi:
                 return doi
 
-    # Case 5: Other domains: /doi/10.1145/... 或 /doi/abs/10.1145/...
+    # Case 5: Other domains: /doi/10.1145/... or /doi/abs/10.1145/...
     return None
 
 def _extract_doi_from_html(html: str) -> str:

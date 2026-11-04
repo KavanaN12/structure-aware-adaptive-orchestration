@@ -87,7 +87,7 @@ The corpus includes both simple workflows, such as **Arxiv Daily Digest**, **Rec
 ------------------------------------------------------------
 
 5. Feng Shui Advisor
-   Generate personalized home Feng Shui (风水) analysis and improvement recommendations based on user descriptions, producing detailed room-by-room layout advice and practical remedies in the same language as the input.
+   Generate personalized home Feng Shui analysis and improvement recommendations based on user descriptions, producing detailed room-by-room layout advice and practical remedies in the same language as the input.
 
    ```bash
    python Wonderful_workflow_corpus/execute_workflow.py `

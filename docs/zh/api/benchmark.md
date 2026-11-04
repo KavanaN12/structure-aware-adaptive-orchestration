@@ -1,2 +1,2 @@
-# 🧪 基准测试接口
+# 🧪 Benchmark
 ::: evoagentx.benchmark

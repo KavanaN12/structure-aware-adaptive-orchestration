@@ -123,7 +123,7 @@ The `StorageHandler` is tightly integrated with the `RAGEngine` class to support
 The `StorageHandler` relies on the `StoreConfig` class (defined in `storages_config.py`) to configure its backends:
 - **`DBConfig`**: Configures relational databases (e.g., SQLite) with settings like `db_name`, `path`, `ip`, and `port`.
 - **`VectorStoreConfig`**: Configures vector databases (e.g., FAISS, Qdrant) with settings like `vector_name`, `dimensions`, `index_type`, `qdrant_url`, and `qdrant_collection_name`.
-- **`GraphStoreConfig`**: Configures graph databases (e.g., Neo4j) with settings上午 like `graph_name`, `uri`, `username`, `password`, and `database`.
+- **`GraphStoreConfig`**: Configures graph databases (e.g., Neo4j) with settings like `graph_name`, `uri`, `username`, `password`, and `database`.
 
 The configuration is validated using Pydantic, ensuring robust type checking and default values.
 

@@ -1,45 +1,47 @@
 # Agent
 
-## 简介
+## Introduction
 
-`Agent` 类是 EvoAgentX 框架中创建智能 AI 代理的基础构建块。它提供了一种结构化的方式来组合语言模型、动作和内存管理。
+The `Agent` class is the fundamental building block for creating intelligent AI agents within the EvoAgentX framework. It provides a structured way to combine language models with actions, and memory management. 
 
-## 架构
+## Architecture
 
-Agent 由几个关键组件组成：
+An Agent consists of several key components:
 
-1. **大语言模型 (LLM)**：
+1. **Large Language Model (LLM)**: 
 
-    LLM 通过 `llm` 或 `llm_config` 参数指定，作为代理的基础构建块。它负责解释上下文、生成响应和做出高级决策。LLM 将被传递给动作以执行特定任务。
+    The LLM is specified through the `llm` or `llm_config` parameter and serve as the building block for the agent. It is responsible for interpreting context, generating responses, and making high-level decisions. The LLM will be passed to an action for executing a specific task. 
 
-2. **动作 (Actions)**：
+2. **Actions**: 
 
-    动作是代理的基本操作单元。每个动作封装了一个特定任务，是实际调用 LLM 进行推理、生成或决策的地方。虽然代理提供整体编排，但 LLM 通过动作执行其核心功能。每个动作都被设计为只做一件事——比如检索知识、总结输入或调用 API——并且可以包含以下组件：
+    Actions are the fundamental operational units of an agent. Each Action encapsulates a specific task and is the actual point where the LLM is invoked to reason, generate, or make decisions. While the Agent provides overall orchestration, it is through Actions that the LLM performs its core functions. Each Action is designed to do exactly one thing—such as retrieving knowledge, summarizing input, or calling an API—and can include the following components:
 
-    - **prompt**：用于指导 LLM 执行此特定任务的提示模板。
-    - **inputs_format**：传入动作的输入的预期结构和键。
-    - **outputs_format**：用于解释和解析 LLM 输出的格式。
-    - **tools**：可以在动作中集成和使用的可选工具。
+    - **prompt**: The prompt template used to guide the LLM's behavior for this specific task.
+    - **inputs_format**: The expected structure and keys of the inputs passed into the action.
+    - **outputs_format**: The format used to interpret and parse the LLM's output.
+    - **tools**: Optional tools that can be integrated and utilized within the action.
 
-3. **内存组件**：
+3. **Memory Components**:
 
-    内存允许代理在交互过程中保留和回忆相关信息，增强上下文感知能力。EvoAgentX 框架中有两种类型的内存：
+    Memory allows the agent to retain and recall relevant information across interactions, enhancing contextual awareness. There are two types of memory within the EvoAgentX framework: 
 
-    - **短期内存**：维护当前任务的中间对话或上下文。
-    - **长期内存**（可选）：存储可以跨越会话或任务的持久知识。这使代理能够从过去的经验中学习、维护用户偏好或随时间构建知识库。
+    - **Short-term memory**: Maintains the intermediate conversation or context for the current task. 
+    - **Long-term memory (optional)**: Stores persistent knowledge that can span across sessions or tasks. This enables the agent to learn from past experiences, maintain user preferences, or build knowledge bases over time.
 
-## 使用方法
 
-### 基本 Agent 创建
+## Usage
 
-要创建代理，您需要定义代理将执行的动作。每个动作都被定义为一个继承自 `Action` 类的类。动作类应该定义以下组件：`name`、`description`、`prompt`、`inputs_format` 和 `outputs_format`，并实现 `execute` 方法（如果您想异步使用代理，还需要实现 `async_exectue`）。
+### Basic Agent Creation
+
+In order to create an agent, you need to define the actions that the agent will perform. Each action is defined as a class that inherits from the `Action` class. The action class should define the following components: `name`, `description`, `prompt`, `inputs_format`, and `outputs_format`, and implement the `execute` method (and `async_exectue` if you want to use the agent asynchronously). 
+
 
 ```python
 from evoagentx.agents import Agent
 from evoagentx.models import OpenAILLMConfig
 from evoagentx.actions import Action, ActionInput, ActionOutput
 
-# 定义一个使用 LLM 回答问题的简单动作
+# Define a simple action that uses the LLM to answer a question
 
 class AnswerQuestionInput(ActionInput):
     question: str
@@ -94,10 +96,10 @@ class AnswerQuestionAction(Action):
             return response, prompt
         return response 
 
-# 配置 LLM
+# Configure LLM
 llm_config = OpenAILLMConfig(model="gpt-4o-mini", openai_key="your-api-key")
 
-# 创建代理
+# Create an agent
 agent = Agent(
     name="AssistantAgent",
     description="Answers a factual question using the LLM",
@@ -107,27 +109,27 @@ agent = Agent(
 )
 ```
 
-### 执行动作
+### Executing Actions
 
-您可以直接像函数一样调用 `Agent` 实例。这将内部使用指定的 `action_name` 和 `action_input_data` 调用匹配动作的 `execute()` 方法。
+You can directly call the `Agent` instance like a function. This will internally invoke the `execute()` method of the matching action using the specified `action_name` and `action_input_data`.
 
 ```python
-# 使用输入数据执行动作
+# Execute an action with input data
 message = agent(
     action_name="answer_question",
     action_input_data={"question": "What is the capital of France?"}
 )
 
-# 访问输出
+# Access the output
 result = message.content.answer 
 ```
 
-### 异步执行
+### Asynchronous Execution
 
-您也可以在异步上下文中调用 `Agent` 实例。如果动作定义了 `async_execute` 方法，当您 `await` 代理时，它将自动使用。
+You can also call the `Agent` instance in an asynchronous context. If the action defines an `async_execute` method, it will be used automatically when you `await` the agent.
 
 ```python
-# 异步执行动作
+# Execute an action asynchronously
 import asyncio 
 
 async def main():
@@ -141,50 +143,50 @@ result = asyncio.run(main())
 print(result)
 ```
 
-## 内存管理
+## Memory Management
 
-代理维护短期内存以跟踪对话上下文：
+The Agent maintains a short-term memory for tracking conversation context:
 
 ```python
-# 访问代理的内存
-messages = agent.short_term_memory.get(n=5)  # 获取最后 5 条消息
+# Access the agent's memory
+messages = agent.short_term_memory.get(n=5)  # Get last 5 messages
 
-# 清除内存
+# Clear memory
 agent.clear_short_term_memory()
 ```
 
-## 代理配置文件
+## Agent Profile
 
-您可以获取代理及其功能的人类可读描述：
+You can get a human-readable description of an agent and its capabilities:
 
 ```python
-# 获取所有动作的描述
+# Get description of all actions
 profile = agent.get_agent_profile()
 print(profile)
 
-# 获取特定动作的描述
+# Get description of specific actions
 profile = agent.get_agent_profile(action_names=["answer_question"])
 print(profile)
 ```
 
-## 提示管理
+## Prompt Management
 
-访问和修改代理使用的提示：
+Access and modify the prompts used by an agent:
 
 ```python
-# 获取所有提示
+# Get all prompts
 prompts = agent.get_prompts()
-# prompts 是一个字典，结构如下：
+# prompts is a dictionary with the structure:
 # {'answer_question': {'system_prompt': 'You are a helpful assistant.', 'prompt': 'Answer the following question as accurately as possible:\n\n{question}'}}
 
-# 设置特定提示
+# Set a specific prompt
 agent.set_prompt(
     action_name="answer_question",
     prompt="Please provide a clear and concise answer to the following query:\n\n{question}",
-    system_prompt="You are a helpful assistant." # 可选，如果未提供，系统提示将保持不变
+    system_prompt="You are a helpful assistant." # optional, if not provided, the system prompt will remain unchanged 
 )
 
-# 更新所有提示
+# Update all prompts
 prompts_dict = {
     "answer_question": {
         "system_prompt": "You are an expert in providing concise, accurate information.",
@@ -194,33 +196,33 @@ prompts_dict = {
 agent.set_prompts(prompts_dict)
 ```
 
-## 保存和加载代理
+## Saving and Loading Agents
 
-代理可以被持久化和重新加载：
+Agents can be persisted and reloaded:
 
 ```python
-# 保存代理
+# Save agent
 agent.save_module("./agents/my_agent.json")
 
-# 加载代理（需要再次提供 llm_config）
+# Load agent (requires providing llm_config again)
 loaded_agent = Agent.from_file(
     "./agents/my_agent.json", 
     llm_config=llm_config
 )
 ```
 
-## 上下文提取
+## Context Extraction
 
-代理包含内置的上下文提取机制，可以自动从对话历史中派生动动作的适当输入：
+The Agent includes a built-in context extraction mechanism that automatically derives appropriate inputs for actions from conversation history:
 
 ```python
-# 在没有显式输入数据的情况下执行时，上下文会自动提取
+# Context is automatically extracted when executing without explicit input data
 response = agent.execute(
     action_name="action_name",
     msgs=conversation_history
 )
 
-# 手动获取动作输入
+# Get action inputs manually
 action = agent.get_action("action_name")
 inputs = agent.get_action_inputs(action)
 ```

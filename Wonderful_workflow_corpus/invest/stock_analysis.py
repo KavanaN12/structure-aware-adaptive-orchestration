@@ -126,8 +126,8 @@ def check_data_exists(data_dir):
     
     existing_files = list(data_dir.glob("*.csv"))
     if len(existing_files) >= 5:  # At least 5 data files exist
-        print(f"✅ 数据文件已存在: {data_dir}")
-        print(f"   发现 {len(existing_files)} 个数据文件")
+        print(f"✅ Data files already exist: {data_dir}")
+        print(f"   Found {len(existing_files)} data files")
         return True
     
     return False
@@ -145,8 +145,8 @@ def check_charts_exist(graphs_dir, stock_code):
     
     existing_charts = [f.name for f in graphs_dir.glob("*.png")]
     if all(chart in existing_charts for chart in expected_charts):
-        print(f"✅ 图表文件已存在: {graphs_dir}")
-        print(f"   发现 {len(existing_charts)} 个图表文件")
+        print(f"✅ Chart files already exist: {graphs_dir}")
+        print(f"   Found {len(existing_charts)} chart files")
         return True
     
     return False
@@ -158,7 +158,7 @@ def execute_workflow(stock_code, data_dir, report_dir, timestamp):
     """Execute the workflow with the given parameters"""
     try:
         # Load workflow graph
-        workflow_file = "workflow.json"  # 默认 Linux/macOS
+        workflow_file = "workflow.json"  # Default Linux/macOS
         if platform.system() == "Windows":
             workflow_file = "workflow_windows.json"
         workflow_graph = WorkFlowGraph.from_file(
@@ -231,7 +231,7 @@ def generate_html_report(stock_code, base_dir, report_dir, graphs_dir, timestamp
             price_volume_chart = ""
         
         # Generate HTML report
-        print(f"[4] 生成HTML报告: {html_output}")
+        print(f"[4] Generating HTML report: {html_output}")
         generator = HTMLGenerator(str(html_output))
         output_file = generator.generate_report(
             str(md_file), 
@@ -239,14 +239,14 @@ def generate_html_report(stock_code, base_dir, report_dir, graphs_dir, timestamp
             str(price_volume_chart) if price_volume_chart else ""
         )
         
-        print(f"✅ HTML报告生成成功: {output_file}")
-        print(f"📁 资源文件夹: {Path(output_file).parent / 'assets'}")
-        print(f"🌐 在浏览器中打开HTML文件查看报告")
+        print(f"✅ HTML report generated successfully: {output_file}")
+        print(f"📁 Assets directory: {Path(output_file).parent / 'assets'}")
+        print(f"🌐 Open HTML file in browser to view report")
         
         return True
         
     except Exception as e:
-        print(f"❌ HTML报告生成失败: {e}")
+        print(f"❌ HTML report generation failed: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -259,17 +259,17 @@ def generate_html_from_existing_files(stock_code, timestamp=None):
     
     base_dir, data_dir, report_dir, graphs_dir = get_directories(stock_code, timestamp)
     
-    print(f"🔍 查找现有文件:")
-    print(f"   报告目录: {report_dir}")
-    print(f"   图表目录: {graphs_dir}")
+    print(f"🔍 Searching existing files:")
+    print(f"   Report directory: {report_dir}")
+    print(f"   Chart directory: {graphs_dir}")
     
     # Check if directories exist
     if not report_dir.exists():
-        print(f"❌ 报告目录不存在: {report_dir}")
+        print(f"❌ Report directory does not exist: {report_dir}")
         return False
     
     if not graphs_dir.exists():
-        print(f"⚠️  图表目录不存在: {graphs_dir}")
+        print(f"⚠️  Chart directory does not exist: {graphs_dir}")
         graphs_dir = None
     
     return generate_html_report(stock_code, base_dir, report_dir, graphs_dir, timestamp)
@@ -277,11 +277,11 @@ def generate_html_from_existing_files(stock_code, timestamp=None):
 
 def main():
     if len(sys.argv) < 2:
-        stock_code = input("请输入股票代码 (如300750): ").strip()
+        stock_code = input("Please enter stock code (e.g. 300750): ").strip()
     else:
         stock_code = sys.argv[1].strip()
     if not stock_code.isdigit():
-        print("❌ 股票代码应为数字！")
+        print("❌ Stock code must be numeric!")
         return
     # stock_code = "300750"
     
@@ -300,13 +300,13 @@ def main():
     
     # Check and generate charts if needed
     if not check_charts_exist(graphs_dir, stock_code):
-        print(f"[2] 生成图表到: {graphs_dir}")
+        print(f"[2] Generating charts to: {graphs_dir}")
         generate_stock_charts(stock_code, output_dir=str(graphs_dir))
     else:
-        print(f"[2] 跳过图表生成 (图表已存在)")
+        print(f"[2] Skipping chart generation (charts already exist)")
     
     # === Workflow logic from workflow_invest.py ===
-    print(f"[3] 生成报告到: {report_dir}")
+    print(f"[3] Generating report to: {report_dir}")
     # generate_workflow(llm, tools)
     execute_workflow(stock_code, data_dir, report_dir, timestamp)
     

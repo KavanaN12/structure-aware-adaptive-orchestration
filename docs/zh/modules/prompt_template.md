@@ -1,22 +1,22 @@
-# 提示模板
+# PromptTemplate
 
-## 简介
+## Introduction
 
-`PromptTemplate` 类提供了一种灵活且结构化的方式来定义语言模型的提示。它支持各种组件，如指令、上下文、约束、工具和示例，使创建一致且格式良好的提示变得更加容易。
+The `PromptTemplate` class provides a flexible and structured way to define prompts for language models. It supports various components like instructions, context, constraints, tools, and demonstrations, making it easier to create consistent and well-formatted prompts.
 
-## 主要特性
+## Key Features
 
-- **结构化提示组件**：使用清晰的部分定义提示，包括指令、上下文、约束等
-- **灵活的输出格式**：支持多种输出解析模式（JSON、XML、标题格式）
-- **少样本学习支持**：易于集成示例进行少样本学习
-- **输入/输出验证**：自动验证所需的输入和输出
-- **聊天格式支持**：通过 `ChatTemplate` 特别支持基于聊天的交互
+- **Structured Prompt Components**: Define prompts with clear sections for instruction, context, constraints, and more
+- **Flexible Output Formats**: Support for multiple output parsing modes (JSON, XML, Title format)
+- **Few-Shot Learning Support**: Easy integration of demonstrations for few-shot learning
+- **Input/Output Validation**: Automatic validation of required inputs and outputs
+- **Chat Format Support**: Special support for chat-based interactions via `ChatTemplate`
 
-## 基本用法
+## Basic Usage
 
-### 简单模板
+### Simple Template
 
-创建 `PromptTemplate` 的最简单方法是只使用指令：
+The simplest way to create a `PromptTemplate` is with just an instruction:
 
 ```python
 from evoagentx.prompts import StringTemplate
@@ -25,31 +25,31 @@ template = StringTemplate(
     instruction="Write a function that calculates the factorial of a number"
 )
 
-# 将模板格式化为提示字符串
+# Format the template into a prompt string
 prompt = template.format()
 ```
 
-### 带有上下文和约束的模板
+### Template with Context and Constraints
 
-您可以添加上下文和约束来提供更多指导：
+You can add context and constraints to provide more guidance:
 
 ```python
 template = StringTemplate(
     instruction="Write a function that calculates the factorial of a number",
     context="The factorial of a number n is the product of all positive integers less than or equal to n",
     constraints=[
-        "Use recursion to implement",
+        "Use a recursive implementation",
         "Include input validation",
-        "Add a docstring with examples"
+        "Add docstring with examples"
     ]
 )
 
 prompt = template.format()
 ```
 
-### 带有示例的模板
+### Template with Demonstrations
 
-您可以添加示例进行少样本学习：
+You can add examples for few-shot learning:
 
 ```python
 from evoagentx.models import OpenAILLMConfig
@@ -76,20 +76,20 @@ class OutputFormat(ActionOutput):
     code: str
 
 prompt = template.format(
-    values={"requirement": "Write a function that returns the factorial of a number"}, 
+    values={"requirement": "Write a function that return the factorial of a number"}, 
     inputs_format=InputFormat,
     outputs_format=OutputFormat,
 )
 ```
 
 !!! note 
-    使用 `demonstrations` 时需要 `inputs_format` 和 `outputs_format` 来正确映射示例中的输入和输出。
+    `inputs_format` and `outputs_format` are required when using `demonstrations` to correctly map the inputs and outputs to the demonstrations. 
 
-### 结构化输出格式
+### Structured Output Formats
 
-默认情况下，模板会根据 `outputs_format` 和 `parse_mode` 自动生成输出格式。
+By default, the template automatically generate the output format based on the `outputs_format` and `parse_mode`. 
 
-#### 标题格式（默认）
+#### Title Format (Default)
 
 ```python
 template = StringTemplate(
@@ -99,16 +99,16 @@ template = StringTemplate(
     parse_mode="title"
 )
 ```
-上述 `template` 将生成如下格式的输出：
+The above `template` will generate output in format:
 ```
 ## summary
-[摘要内容]
+[Summary content]
 
 ## sentiment
-[情感分析]
+[Sentiment analysis]
 ```
 
-#### JSON 格式
+#### JSON Format
 
 ```python
 template = StringTemplate(
@@ -118,15 +118,15 @@ template = StringTemplate(
     parse_mode="json"
 )
 ```
-上述 `template` 将生成如下格式的输出：
+The above `template` will generate output in format:
 ```
 {
-    "summary": "[摘要内容]",
-    "sentiment": "[情感分析]"
+    "summary": "[Summary content]",
+    "sentiment": "[Sentiment analysis]"
 }
 ```
 
-#### XML 格式
+#### XML Format
 
 ```python
 template = StringTemplate(
@@ -136,35 +136,36 @@ template = StringTemplate(
     parse_mode="xml"
 )
 ```
-上述 `template` 将生成如下格式的输出：
+The above `template` will generate output in format:
 ```
 <summary>
-[摘要内容]
+[Summary content]
 </summary>
 <sentiment>
-[情感分析]
+[Sentiment analysis]
 </sentiment>
 ```
 
 !!! note
-    1. 对于 `parse_mode="str" 或 "custom"`，模型将遵循指令生成响应。
+    1. For `parse_mode="str" or "custom"`, the model will follow the instruction to generate the response. 
 
-    2. 您可以通过设置 `template.format(custom_output_format=...)` 来覆盖输出格式，请参见[自定义输出格式](#自定义输出格式)。
+    2. You can override the output format by setting `template.format(custom_output_format=...)`, see [Custom Output Format](#custom-output-format). 
 
-## 聊天模板
 
-对于基于聊天的交互，您可以使用 `ChatTemplate` 类：
+## Chat Template
+
+For chat-based interactions, you can use the `ChatTemplate` class:
 
 ```python
 from evoagentx.prompts import ChatTemplate
 
 template = ChatTemplate(
-    instruction="You are a helpful programming assistant",
+    instruction="You are a helpful coding assistant",
     context="You help users write Python code",
     constraints=["Always include comments", "Follow PEP 8 style guide"]
 )
 
-# format 将返回聊天消息列表
+# Format will return a list of chat messages
 messages = template.format(
     inputs_format=CodeInputs,
     outputs_format=CodeOutputs,
@@ -172,7 +173,7 @@ messages = template.format(
 )
 ```
 
-格式化的输出将是一个适合基于聊天的模型的消息列表：
+The formatted output will be a list of messages suitable for chat-based models:
 
 ```python
 [
@@ -182,19 +183,19 @@ messages = template.format(
 ]
 ```
 
-## 最佳实践
+## Best Practices
 
-1. **清晰的指令**：使您的指令具体且明确
-2. **相关的上下文**：仅包含与任务直接相关的上下文
-3. **具体的约束**：列出有意义地指导输出的约束
-4. **代表性的示例**：选择涵盖不同情况的示例
-5. **适当的输出格式**：选择最适合您需求的解析模式
+1. **Clear Instructions**: Make your instruction specific and unambiguous
+2. **Relevant Context**: Include only context that's directly relevant to the task
+3. **Specific Constraints**: List constraints that meaningfully guide the output
+4. **Representative Demonstrations**: Choose examples that cover different cases
+5. **Appropriate Output Format**: Choose the parsing mode that best fits your needs
 
-## 高级功能
+## Advanced Features
 
-### 自定义输出格式
+### Custom Output Format
 
-您可以指定自定义输出格式：
+You can specify a custom output format:
 
 ```python
 template = StringTemplate(
@@ -206,14 +207,14 @@ prompt = template.format(
     custom_output_format="""
     Please provide your response in the following format:
 
-    # Usage
+    # USAGE
     [Code usage examples]
 
     # API
     [API documentation]
 
-    # Notes
+    # NOTES
     [Additional notes and warnings]
     """
 )
-``` 
+```

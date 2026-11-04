@@ -11,7 +11,7 @@ from evoagentx.rag.rag_config import RAGConfig, EmbeddingConfig, IndexConfig, Re
 from evoagentx.storages.base import StorageHandler
 from evoagentx.storages.storages_config import StoreConfig, VectorStoreConfig, DBConfig
 
-# 加载环境变量
+# Load environment variables
 load_dotenv()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
@@ -19,12 +19,12 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 def extract_api_info_from_openapi(api_spec: Dict[str, Any]) -> List[Dict[str, str]]:
     functions = []
     
-    # 提取基本信息
+    # Extract basic info
     info = api_spec.get("info", {})
     api_source = info.get("source")
     api_title = info.get("title")
     
-    # 提取所有端点和操作信息
+    # Extract all endpoints and operations
     paths = api_spec.get("paths", {})
     for path, methods in paths.items():
         for method, operation in methods.items():
@@ -33,7 +33,7 @@ def extract_api_info_from_openapi(api_spec: Dict[str, Any]) -> List[Dict[str, st
                 summary = operation.get("summary", "")
                 op_description = operation.get("description", "")
                 
-                # 组合描述文本用于检索
+                # Combine description text for retrieval
                 description_parts = []
                 if summary:
                     description_parts.append(summary)
@@ -55,10 +55,10 @@ def extract_api_info_from_openapi(api_spec: Dict[str, Any]) -> List[Dict[str, st
 def load_api_pool(api_pool_dir: str) -> List[Dict[str, str]]:
     all_functions = []
     
-    # 查找所有 JSON 文件
+    # Find all JSON files
     json_files = glob.glob(os.path.join(api_pool_dir, "*.json"))
     
-    print(f"发现 {len(json_files)} 个 API 文件")
+    print(f"Found {len(json_files)} API files")
     
     for json_file in json_files:
         try:
@@ -66,14 +66,14 @@ def load_api_pool(api_pool_dir: str) -> List[Dict[str, str]]:
                 api_spec = json.load(f)
                 functions = extract_api_info_from_openapi(api_spec)
                 all_functions.extend(functions)
-                print(f"已加载: {json_file}")
+                print(f"Loaded: {json_file}")
         except Exception as e:
-            print(f"加载 {json_file} 失败: {e}")
+            print(f"Failed to load {json_file}: {e}")
     
     return all_functions
 
 
-# 配置存储（SQLite 用于元数据，FAISS 用于向量）
+# Configure storage (SQLite for metadata, FAISS for vectors)
 store_config = StoreConfig(
     dbConfig=DBConfig(db_name="sqlite", path="./evoagentx/tools/api_pool/data/api_cache.db"),
     vectorConfig=VectorStoreConfig(vector_name="faiss", dimensions=1536, index_type="flat_l2"),
@@ -82,7 +82,7 @@ store_config = StoreConfig(
 )
 storage_handler = StorageHandler(storageConfig=store_config)
 
-# 配置 RAGEngine - 针对 API 检索优化
+# Configure RAGEngine - optimized for API retrieval
 rag_config = RAGConfig(
     embedding=EmbeddingConfig(
         provider="openai", 
@@ -93,32 +93,32 @@ rag_config = RAGConfig(
     retrieval=RetrievalConfig(
         retrieval_type="vector", 
         postprocessor_type="simple", 
-        top_k=5  # 返回前5个最相关的API函数
+        top_k=5  # Return top 5 most relevant API functions
     )
 )
 
-# 初始化 RAGEngine
+# Initialize RAGEngine
 rag_engine = RAGEngine(config=rag_config, storage_handler=storage_handler)
 
-print("API RAGEngine 已准备就绪！")
+print("API RAGEngine ready!")
 
 
-# 步骤 1：加载并索引 API Pool
+# Step 1: Load and index API Pool
 api_pool_dir = "./evoagentx/tools/api_pool"
 all_functions = load_api_pool(api_pool_dir)
 
-# 保存为 JSON 文件用于备份和调试(实际检索时使用 metadata,不需要加载此文件)
+# Save as JSON file for backup and debugging (actual retrieval uses metadata)
 os.makedirs("./evoagentx/tools/api_pool/data", exist_ok=True)
 api_json_file = "./evoagentx/tools/api_pool/data/api_pool_functions.json"
 with open(api_json_file, "w", encoding="utf-8") as f:
     json.dump(all_functions, f, ensure_ascii=False, indent=2)
 
-print(f"\nAPI 信息已写入: {api_json_file}")
+print(f"\nAPI info written to: {api_json_file}")
 
-# 为每个函数创建独立的文档
+# Create individual document for each function
 documents = []
 for i, func in enumerate(all_functions):
-    # 直接使用描述作为文本内容,不需要 FUNCTION_ID 标记
+    # Use description directly as text content
     doc_text = func['description']
     doc = Document(
         text=doc_text,
@@ -129,14 +129,14 @@ for i, func in enumerate(all_functions):
                 "function_name": func["function_name"],
                 "api_title": func["api_title"],
                 "api_source": func["api_source"],
-                "description": func["description"]  # 也在 metadata 中保存完整描述
+                "description": func["description"]  # Save complete description in metadata
             }
         )
     )
     documents.append(doc)
 
-# 直接从 Document 对象创建 Corpus
-print("\n开始创建 chunks...")
+# Create Corpus directly from Document objects
+print("\nCreating chunks...")
 chunks = []
 for i, doc in enumerate(documents):
     chunk = TextChunk(
@@ -146,31 +146,31 @@ for i, doc in enumerate(documents):
     )
     chunks.append(chunk)
     if (i + 1) % 10 == 0:
-        print(f"  已创建 {i + 1}/{len(documents)} chunks")
+        print(f"  Created {i + 1}/{len(documents)} chunks")
 
-print(f"Chunk 创建完成，共 {len(chunks)} 个")
+print(f"Chunks created, total {len(chunks)}")
 
 corpus = Corpus(chunks=chunks, corpus_id="api_pool_corpus")
-print("\n开始添加到向量索引（这可能需要一些时间，因为需要调用 OpenAI API 生成 embeddings）...")
+print("\nAdding to vector index (may take time to generate embeddings via OpenAI API)...")
 rag_engine.add(index_type="vector", nodes=corpus, corpus_id="api_pool_corpus")
-print("向量索引添加完成!")
+print("Vector indexing complete!")
 
-print("API Pool 索引成功！")
-print(f"共索引 {len(all_functions)} 个函数\n")
+print("API Pool indexed successfully!")
+print(f"Total functions indexed: {len(all_functions)}\n")
 
-# 将索引保存到磁盘
+# Save index to disk
 rag_engine.save(output_path="./evoagentx/tools/api_pool/data/indexing", corpus_id="api_pool_corpus", index_type="vector")
-print("索引已保存到 ./evoagentx/tools/api_pool/data/indexing")
+print("Index saved to ./evoagentx/tools/api_pool/data/indexing")
 
 
 def search_api_functions(query_str: str, top_k: int = 3) -> List[Dict[str, str]]:
-    # RAG 检索
+    # RAG retrieval
     query = Query(query_str=query_str, top_k=top_k)
     result = rag_engine.query(query, corpus_id="api_pool_corpus")
     
     functions = []
     for chunk in result.corpus.chunks:
-        # 直接从 metadata 的 custom_fields 中获取 API 信息
+        # Extract API info directly from metadata custom_fields
         custom_fields = chunk.metadata.custom_fields
         if custom_fields:
             func_info = {
@@ -194,7 +194,7 @@ def get_api_spec_by_title(api_title: str, api_pool_dir: str = "./evoagentx/tools
                 if api_spec.get("info", {}).get("title") == api_title:
                     return api_spec
         except Exception as e:
-            print(f"读取 {json_file} 失败: {e}")
+            print(f"Failed to read {json_file}: {e}")
     
     return None
 
@@ -203,9 +203,9 @@ def get_function_details(function_name: str, api_title: str) -> Dict[str, Any]:
     api_spec = get_api_spec_by_title(api_title)
     
     if not api_spec:
-        return {"error": f"未找到 API: {api_title}"}
+        return {"error": f"API not found: {api_title}"}
     
-    # 查找对应的函数
+    # Locate corresponding function
     paths = api_spec.get("paths", {})
     for path, methods in paths.items():
         for method, operation in methods.items():
@@ -220,46 +220,46 @@ def get_function_details(function_name: str, api_title: str) -> Dict[str, Any]:
                     "parameters": operation.get("parameters", []),
                 }
     
-    return {"error": f"未找到函数: {function_name}"}
+    return {"error": f"Function not found: {function_name}"}
 
 
-# 步骤 2：测试查询 - 根据用户问题检索合适的 API 函数
+# Step 2: Test query - retrieve appropriate API function based on user question
 test_queries = [
     "I need to get weather information for a city.",
     "How can I get weather forecast the day after tomorrow?",
 ]
 
 print("\n" + "="*80)
-print("测试 API 检索功能")
+print("Testing API Retrieval")
 print("="*80)
 
 for query_str in test_queries:
-    print(f"\n用户查询: {query_str}")
+    print(f"\nUser query: {query_str}")
     print("-" * 80)
     
-    # 搜索相关函数
+    # Search relevant functions
     functions = search_api_functions(query_str, top_k=2)
     
-    print(f"找到 {len(functions)} 个相关函数：\n")
+    print(f"Found {len(functions)} relevant functions:\n")
     
     for i, func in enumerate(functions, 1):
-        print(f"候选 {i}:")
-        print(f"  函数名: {func['function_name']}")
-        print(f"  API来源: {func['api_source']}")
-        print(f"  API名称: {func['api_title']}")
-        print(f"  描述: {func['description']}")
+        print(f"Candidate {i}:")
+        print(f"  Function Name: {func['function_name']}")
+        print(f"  API Source: {func['api_source']}")
+        print(f"  API Title: {func['api_title']}")
+        print(f"  Description: {func['description']}")
         
-        # 获取详细信息（包括参数）
+        # Get detailed info (including parameters)
         details = get_function_details(func['function_name'], func['api_title'])
         if "error" not in details:
-            print(f"  方法: {details['method']} {details['path']}")
+            print(f"  Method: {details['method']} {details['path']}")
             if details['parameters']:
-                print("  参数:")
+                print("  Parameters:")
                 for param in details['parameters']:
-                    required = "(必需)" if param.get('required') in ['true', True] else "(可选)"
+                    required = "(Required)" if param.get('required') in ['true', True] else "(Optional)"
                     print(f"    - {param.get('name')} {required}: {param.get('description', '')}")
         print()
 
-# 注意：不清理索引，以便后续使用
-# 如果需要清理，可以取消注释下面这行
+# Note: Do not clear index, preserving for subsequent queries
+# If cleanup is needed, uncomment the line below:
 # rag_engine.clear(corpus_id="api_pool_corpus")

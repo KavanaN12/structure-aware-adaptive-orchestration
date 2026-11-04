@@ -1,18 +1,18 @@
-# SEW优化器教程
+# SEW Optimizer Tutorial
 
-本教程将指导您设置和运行EvoAgentX中的SEW（Self-Evolving Workflow，自进化工作流）优化器。我们将使用HumanEval基准作为示例，演示如何优化多智能体工作流。
+This tutorial will guide you through the process of setting up and running the SEW (Self-Evolving Workflow) optimizer in EvoAgentX. We'll use the HumanEval benchmark as an example to demonstrate how to optimize a multi-agent workflow.
 
-## 1. 概述
+## 1. Overview
 
-SEW优化器是EvoAgentX中的强大工具，它使您能够：
+The SEW optimizer is a powerful tool in EvoAgentX that enables you to:
 
-- 自动优化多智能体工作流（提示词和工作流结构）
-- 在基准数据集上评估优化结果
-- 支持不同的工作流表示方案（Python、Yaml、BPMN等）
+- Automatically optimize multi-agent workflows (prompts and workflow structure)
+- Evaluate optimization results on benchmark datasets
+- Support different workflow representation scheme (Python, Yaml, BPMN, etc.)
 
-## 2. 设置环境
+## 2. Setting Up the Environment
 
-首先，让我们导入设置SEW优化器所需的必要模块：
+First, let's import the necessary modules for setting up the SEW optimizer:
 
 ```python
 from evoagentx.config import Config
@@ -25,20 +25,20 @@ from evoagentx.optimizers import SEWOptimizer
 from evoagentx.core.callbacks import suppress_logger_info
 ```
 
-### 配置LLM模型
+### Configure the LLM Model
 
-与EvoAgentX中的其他组件类似，您需要一个有效的OpenAI API密钥来初始化LLM。
+Similar to other components in EvoAgentX, you'll need a valid OpenAI API key to initialize the LLM. 
 
 ```python
 llm_config = OpenAILLMConfig(model="gpt-4o-mini", openai_key=OPENAI_API_KEY)
 llm = OpenAILLM(config=llm_config)
 ```
 
-## 3. 设置组件
+## 3. Setting Up the Components
 
-### 步骤1：初始化SEW工作流
+### Step 1: Initialize the SEW Workflow
 
-SEW工作流是将被优化的核心组件。它代表一个顺序工作流，旨在解决代码生成任务。
+The SEW workflow is the core component that will be optimized. It represents a sequential workflow that aims to solve the code generation task. 
 
 ```python
 sew_graph = SEWWorkFlowGraph(llm_config=llm_config)
@@ -46,16 +46,16 @@ agent_manager = AgentManager()
 agent_manager.add_agents_from_workflow(sew_graph)
 ```
 
-### 步骤2：准备基准测试
+### Step 2: Prepare the Benchmark
 
-对于本教程，我们将使用HumanEval基准的修改版本，该版本将测试数据分为开发集和测试集：
+For this tutorial, we'll use a modified version of the HumanEval benchmark that splits the test data into development and test sets:
 
 ```python
 class HumanEvalSplits(HumanEval):
     def _load_data(self):
-        # 加载原始测试数据
+        # load the original test data 
         super()._load_data()
-        # 将数据分为开发集和测试集
+        # split the data into dev and test
         import numpy as np 
         np.random.seed(42)
         num_dev_samples = int(len(self._test_data) * 0.2)
@@ -63,22 +63,22 @@ class HumanEvalSplits(HumanEval):
         self._dev_data = [self._test_data[i] for i in random_indices[:num_dev_samples]]
         self._test_data = [self._test_data[i] for i in random_indices[num_dev_samples:]]
 
-# 初始化基准
+# Initialize the benchmark
 humaneval = HumanEvalSplits()
 ```
 
-SEWOptimizer默认会在开发集上评估性能。请确保基准测试正确设置了开发集。您可以：
-   - 使用已经提供开发集的基准（如HotPotQA）
-   - 将数据集分为开发集和测试集（如上面HumanEvalSplits示例所示）
-   - 实现带有开发集支持的自定义基准
+The SEWOptimizer will evaluate the performance on the development set by default. Please make sure the benchmark has a development set properly set up. You can either:
+   - Use a benchmark that already provides a development set (like HotPotQA)
+   - Split your dataset into development and test sets (like in the HumanEvalSplits example above)
+   - Implement a custom benchmark with development set support
 
-### 步骤3：设置评估器
+### Step 3: Set Up the Evaluator
 
-评估器负责在优化过程中评估工作流的性能。有关如何设置和使用评估器的更详细信息，请参阅[基准和评估教程](./benchmark_and_evaluation.md)。
+The evaluator is responsible for assessing the performance of the workflow during optimization. For more detailed information about how to set up and use the evaluator, please refer to the [Benchmark and Evaluation Tutorial](./benchmark_and_evaluation.md).
 
 ```python
 def collate_func(example: dict) -> dict:
-    # 将原始示例转换为SEW工作流的预期输入
+    # convert raw example to the expected input for the SEW workflow
     return {"question": example["prompt"]}
 
 evaluator = Evaluator(
@@ -90,38 +90,38 @@ evaluator = Evaluator(
 )
 ```
 
-## 4. 配置和运行SEW优化器
+## 4. Configuring and Running the SEW Optimizer
 
-SEW优化器可以通过各种参数配置，以控制优化过程：
+The SEW optimizer can be configured with various parameters to control the optimization process:
 
 ```python
 optimizer = SEWOptimizer(
-    graph=sew_graph,           # 要优化的工作流图
-    evaluator=evaluator,       # 用于性能评估的评估器
-    llm=llm,                   # 语言模型
-    max_steps=10,              # 最大优化步骤数
-    eval_rounds=1,             # 每步评估轮数
-    repr_scheme="python",      # 工作流的表示方案
-    optimize_mode="prompt",    # 要优化的方面（提示/结构/全部）
-    order="zero-order"         # 优化算法顺序（零阶/一阶）
+    graph=sew_graph,           # The workflow graph to optimize
+    evaluator=evaluator,       # The evaluator for performance assessment
+    llm=llm,                   # The language model
+    max_steps=10,             # Maximum optimization steps
+    eval_rounds=1,            # Number of evaluation rounds per step
+    repr_scheme="python",     # Representation scheme for the workflow
+    optimize_mode="prompt",   # What aspect to optimize (prompt/structure/all)
+    order="zero-order"        # Optimization algorithm order (zero-order/first-order)
 )
 ```
 
-### 运行优化
+### Running the Optimization
 
-要启动优化过程：
+To start the optimization process:
 
 ```python
-# 优化SEW工作流
+# Optimize the SEW workflow
 optimizer.optimize(dataset=humaneval)
 
-# 评估优化后的工作流
+# Evaluate the optimized workflow
 with suppress_logger_info():
     metrics = optimizer.evaluate(dataset=humaneval, eval_mode="test")
 print("Evaluation metrics: ", metrics)
 
-# 保存优化后的SEW工作流
+# Save the optimized SEW workflow
 optimizer.save("debug/optimized_sew_workflow.json")
 ```
 
-有关完整的工作示例，请参阅[sew_optimizer.py](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/sew_optimizer.py)。
+For a complete working example, please refer to [sew_optimizer.py](https://github.com/EvoAgentX/EvoAgentX/blob/main/examples/sew_optimizer.py).
